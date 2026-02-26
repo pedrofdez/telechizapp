@@ -1,0 +1,78 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{trip.name}}</h1>
+    <p class="page-subtitle">{{memberCount}} {{t.tripMembers}}</p>
+  </div>
+  <div class="page-header__actions">
+    <a href="/" class="btn btn--ghost">{{t.tripBack}}</a>
+    <a href="/trip/{{trip.id}}/add" class="btn btn--primary">{{t.tripAddExpense}}</a>
+  </div>
+</div>
+
+<div class="summary-grid">
+  <section class="panel panel--settlements">
+    <h2 class="panel-title">{{t.tripSettlements}}</h2>
+    {{if settlements}}
+    <div class="settlements-list">
+      {{each settlements as s}}
+      <div class="settlement-item">
+        <span class="settlement-from">{{s.fromName}}</span>
+        <span class="settlement-arrow">→</span>
+        <span class="settlement-to">{{s.toName}}</span>
+        <span class="settlement-amount mono positive">{{s.amount}}</span>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <p class="no-data">{{t.tripAllSettled}}</p>
+    {{/if}}
+  </section>
+
+  <section class="panel panel--balances">
+    <h2 class="panel-title">{{t.tripBalances}}</h2>
+    {{if balances}}
+    <div class="balances-list">
+      {{each balances as b}}
+      <div class="balance-item">
+        <span class="balance-name">{{b.name}}</span>
+        <div class="balance-details">
+          <span class="balance-detail">{{t.tripPaid}} <span class="mono">{{b.paid}}</span></span>
+          <span class="balance-detail">{{t.tripOwes}} <span class="mono">{{b.owes}}</span></span>
+          <span class="balance-net mono {{b.netClass}}">{{b.net}}</span>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <p class="no-data">{{t.tripNoExpenses}}</p>
+    {{/if}}
+  </section>
+</div>
+
+<section class="expenses-section">
+  <h2 class="section-title">{{t.tripExpenses}}</h2>
+  {{if expenses}}
+  <div class="expense-list">
+    {{each expenses as e}}
+    <div class="expense-item">
+      <div class="expense-item__main">
+        <span class="expense-item__desc">{{e.description}}</span>
+        <span class="expense-item__amount mono">{{e.amount}}</span>
+      </div>
+      <div class="expense-item__meta">
+        <span class="expense-item__payer">{{t.tripPaidBy}} {{e.paid_by_name}}</span>
+        <span class="expense-item__date">{{e.expense_date}}</span>
+        <span class="expense-item__split">{{t.tripSplit}} {{e.split_names}}</span>
+        {{if e.canDelete}}
+        <a href="/expense/{{e.id}}/delete"
+           class="btn btn--danger btn--tiny"
+           onclick="return confirm('{{t.tripDelete}}?')">{{t.tripDelete}}</a>
+        {{/if}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <p class="no-data">{{t.tripNoExpenses}} <a href="/trip/{{trip.id}}/add">{{t.tripAddOne}}</a></p>
+  {{/if}}
+</section>

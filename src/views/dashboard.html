@@ -1,0 +1,25 @@
+<div class="page-header">
+  <h1 class="page-title">{{t.dashTitle}}</h1>
+  <a href="/trip/new" class="btn btn--primary">{{t.dashNewTrip}}</a>
+</div>
+
+{{if trips}}
+<div class="trips-grid">
+  {{each trips as trip}}
+  <a class="trip-card" href="/trip/{{trip.id}}">
+    <div class="trip-card__name">{{trip.name}}</div>
+    <div class="trip-card__stats">
+      <span class="trip-card__count">{{trip.expense_count}} {{t.dashExpenses}}</span>
+      <span class="trip-card__total mono">{{trip.total_amount}}</span>
+    </div>
+    <div class="trip-card__date">{{trip.created_at}}</div>
+  </a>
+  {{/each}}
+</div>
+{{else}}
+<div class="empty-state">
+  <div class="empty-state__icon">🧳</div>
+  <p class="empty-state__text">{{t.dashNoTrips}}</p>
+  <a href="/trip/new" class="btn btn--primary">{{t.dashCreateFirst}}</a>
+</div>
+{{/if}}

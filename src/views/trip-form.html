@@ -1,0 +1,38 @@
+<div class="page-header">
+  <h1 class="page-title">{{t.tripFormTitle}}</h1>
+  <a href="/" class="btn btn--ghost">{{t.tripFormBack}}</a>
+</div>
+
+{{if error}}
+<div class="alert alert--error">{{error}}</div>
+{{/if}}
+
+<div class="card">
+  <form method="POST" action="/trip/new" class="form">
+    <div class="form-group">
+      <label for="name" class="form-label">{{t.tripFormName}}</label>
+      <input id="name" name="name" type="text" class="form-input"
+        placeholder="{{t.tripFormNamePlaceholder}}" required />
+    </div>
+    <div class="form-group">
+      <label class="form-label">{{t.tripFormMembers}}</label>
+      <p class="form-hint">{{t.tripFormMembersHint}}</p>
+      <div class="checkbox-grid">
+        {{each allUsers as u}}
+        <label class="checkbox-item {{if u.id == user.id}}checkbox-item--self{{/if}}">
+          <input type="checkbox" name="members" value="{{u.id}}"
+            {{if u.id == user.id}}checked disabled{{/if}} />
+          <span class="checkbox-item__name">{{u.name}}</span>
+          <span class="checkbox-item__phone">{{u.phone}}</span>
+        </label>
+        {{/each}}
+      </div>
+      {{each allUsers as u}}
+      {{if u.id == user.id}}
+      <input type="hidden" name="members" value="{{u.id}}" />
+      {{/if}}
+      {{/each}}
+    </div>
+    <button type="submit" class="btn btn--primary">{{t.tripFormCreate}}</button>
+  </form>
+</div>

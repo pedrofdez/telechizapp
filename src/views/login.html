@@ -1,0 +1,30 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">✈</div>
+    <h1 class="auth-title">{{t.loginTitle}}</h1>
+    <p class="auth-subtitle">{{t.loginSubtitle}}</p>
+    {{if error}}
+    <div class="alert alert--error">{{error}}</div>
+    {{/if}}
+    <form method="POST" action="/login" class="auth-form">
+      <div class="form-group">
+        <label for="phone" class="form-label">{{t.loginPhone}}</label>
+        <input id="phone" name="phone" type="tel" class="form-input"
+          placeholder="+34612345678" autocomplete="tel" required />
+      </div>
+      <div class="form-group">
+        <label for="pin" class="form-label">{{t.loginPin}}</label>
+        <input id="pin" name="pin" type="password" class="form-input"
+          placeholder="{{t.loginPinPlaceholder}}" inputmode="numeric"
+          pattern="[0-9]{4,6}" maxlength="6" autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="btn btn--primary btn--full">{{t.loginSubmit}}</button>
+    </form>
+    <div class="lang-switcher lang-switcher--login">
+      {{each langs as l}}
+      <a href="/set-lang?lang={{l}}&back=/login"
+         class="lang-btn {{if l == lang}}lang-btn--active{{/if}}">{{l}}</a>
+      {{/each}}
+    </div>
+  </div>
+</div>

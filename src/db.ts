@@ -1,0 +1,107 @@
+import { DatabaseSync } from 'node:sqlite';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import bcrypt from 'bcryptjs';
+
+const dbPath = process.env.DB_PATH ?? './data/expenses.db';
+
+// Ensure data directory exists
+const dir = path.dirname(dbPath);
+if (!fs.existsSync(dir)) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+export const db = new DatabaseSync(dbPath);
+
+export function initDb(): void {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      phone TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      pin_hash TEXT NOT NULL,
+      is_admin INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS trips (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_by INTEGER NOT NULL REFERENCES users(id),
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS trip_members (
+      trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (trip_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      paid_by INTEGER NOT NULL REFERENCES users(id),
+      description TEXT NOT NULL,
+      amount REAL NOT NULL,
+      expense_date TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS expense_splits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      share_amount REAL NOT NULL
+    );
+  `);
+
+  seedAdmin();
+  if (process.env.NODE_ENV !== 'production') seedDevUsers();
+}
+
+function seedAdmin(): void {
+  const existing = db.prepare('SELECT id FROM users WHERE is_admin = 1').get() as { id: number } | undefined;
+  if (existing) return;
+
+  const phone = process.env.ADMIN_PHONE ?? '+1234567890';
+  const name  = process.env.ADMIN_NAME  ?? 'Admin';
+  const pin   = process.env.ADMIN_PIN   ?? '0000';
+  const hash  = bcrypt.hashSync(pin, 10);
+
+  db.prepare(
+    'INSERT INTO users (phone, name, pin_hash, is_admin) VALUES (?, ?, ?, 1)'
+  ).run(phone, name, hash);
+
+  console.log(`Admin user created — phone: ${phone}, PIN: ${pin}`);
+}
+
+function seedDevUsers(): void {
+  const DEV_PIN = '0000';
+
+  const devUsers = [
+    { name: 'Pedro',   phone: '+34628889328',  isAdmin: 1 },
+    { name: 'Alvaro',  phone: '+34600000001',  isAdmin: 0 },
+    { name: 'Bruno',   phone: '+34600000002',  isAdmin: 0 },
+    { name: 'Cant',    phone: '+34600000003',  isAdmin: 0 },
+    { name: 'Juan',    phone: '+34600000004',  isAdmin: 0 },
+    { name: 'Sellers', phone: '+346000000005', isAdmin: 0 },
+  ];
+
+  const upsert = db.prepare(`
+    INSERT INTO users (phone, name, pin_hash, is_admin)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(phone) DO NOTHING
+  `);
+
+  let created = 0;
+  for (const u of devUsers) {
+    const result = upsert.run(u.phone, u.name, bcrypt.hashSync(DEV_PIN, 10), u.isAdmin);
+    if ((result.changes as number) > 0) created++;
+  }
+
+  if (created > 0) console.log(`Dev users seeded (${created} new) — PIN: ${DEV_PIN}`);
+}

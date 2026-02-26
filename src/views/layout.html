@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{title}}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/public/style.css" />
+</head>
+<body>
+  {{if user}}
+  <nav class="navbar">
+    <a class="nav-brand" href="/">✈ Telechizapp</a>
+    <div class="nav-links">
+      <span class="nav-user">{{user.name}}</span>
+      <div class="lang-switcher">
+        {{each langs as l}}
+        <a href="/set-lang?lang={{l}}&back={{currentPath}}"
+           class="lang-btn {{if l == lang}}lang-btn--active{{/if}}">{{l}}</a>
+        {{/each}}
+      </div>
+      {{if user.is_admin}}<a href="/admin" class="nav-link nav-link--admin">{{t.navAdmin}}</a>{{/if}}
+      <a href="/logout" class="nav-link">{{t.navLogout}}</a>
+    </div>
+  </nav>
+  {{/if}}
+  <main class="main">
+    {{!body}}
+  </main>
+</body>
+</html>

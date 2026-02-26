@@ -1,0 +1,99 @@
+<div class="page-header">
+  <h1 class="page-title">{{t.adminTitle}}</h1>
+</div>
+
+{{if error}}<div class="alert alert--error">{{error}}</div>{{/if}}
+{{if success}}<div class="alert alert--success">✓</div>{{/if}}
+
+<section class="admin-section">
+  <h2 class="section-title">{{t.adminAddUser}}</h2>
+  <div class="card">
+    <form method="POST" action="/admin/user/add" class="form form--inline">
+      <div class="form-group">
+        <label class="form-label">{{t.adminPhone}}</label>
+        <input name="phone" type="tel" class="form-input" placeholder="+34612345678" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">{{t.adminName}}</label>
+        <input name="name" type="text" class="form-input" placeholder="Full name" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">{{t.adminPin}}</label>
+        <input name="pin" type="text" class="form-input" placeholder="4–6" pattern="[0-9]{4,6}" inputmode="numeric" required />
+      </div>
+      <button type="submit" class="btn btn--primary">{{t.adminAdd}}</button>
+    </form>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2 class="section-title">{{t.adminUsers}} ({{userCount}})</h2>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{t.adminName}}</th>
+          <th>{{t.adminPhone}}</th>
+          <th>{{t.adminRole}}</th>
+          <th>{{t.adminActions}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{each users as u}}
+        <tr>
+          <td>{{u.name}}</td>
+          <td class="mono">{{u.phone}}</td>
+          <td>{{if u.is_admin}}<span class="badge badge--admin">{{t.adminRoleAdmin}}</span>{{else}}<span class="badge">{{t.adminRoleUser}}</span>{{/if}}</td>
+          <td class="actions-cell">
+            <details class="inline-details">
+              <summary class="btn btn--ghost btn--tiny">{{t.adminEdit}}</summary>
+              <form method="POST" action="/admin/user/{{u.id}}/edit" class="inline-form">
+                <input name="name"  type="text" class="form-input form-input--sm" value="{{u.name}}" />
+                <input name="phone" type="tel"  class="form-input form-input--sm" value="{{u.phone}}" />
+                <input name="pin"   type="text" class="form-input form-input--sm" placeholder="{{t.adminNewPin}}" inputmode="numeric" pattern="[0-9]{4,6}" />
+                <button type="submit" class="btn btn--primary btn--tiny">{{t.adminSave}}</button>
+              </form>
+            </details>
+            {{if !u.is_admin}}
+            <form method="POST" action="/admin/user/{{u.id}}/delete" style="display:inline"
+              onsubmit="return confirm('{{t.adminDelete}} {{u.name}}?')">
+              <button type="submit" class="btn btn--danger btn--tiny">{{t.adminDelete}}</button>
+            </form>
+            {{/if}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2 class="section-title">{{t.adminTrips}} ({{tripCount}})</h2>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{t.adminName}}</th>
+          <th>{{t.adminCreatedBy}}</th>
+          <th>{{t.adminMembers}}</th>
+          <th>{{t.adminExpenses}}</th>
+          <th>{{t.adminTotal}}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{each trips as t_row}}
+        <tr>
+          <td>{{t_row.name}}</td>
+          <td>{{t_row.created_by_name}}</td>
+          <td>{{t_row.member_count}}</td>
+          <td>{{t_row.expense_count}}</td>
+          <td class="mono">{{t_row.total_amount}}</td>
+          <td><a href="/trip/{{t_row.id}}" class="btn btn--ghost btn--tiny">{{t.adminView}}</a></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</section>

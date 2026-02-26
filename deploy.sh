@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# TELECHIZAPP (Telechizapp) — one-command VPS deploy script
+# Usage: sudo bash deploy.sh yourdomain.com
+set -euo pipefail
+
+DOMAIN="${1:-}"
+APP_DIR="/opt/splittrip"
+APP_USER="splittrip"
+
+if [[ -z "$DOMAIN" ]]; then
+  echo "Usage: sudo bash deploy.sh yourdomain.com"
+  exit 1
+fi
+
+echo "==> Updating system packages"
+apt-get update -qq
+apt-get install -y -qq curl gnupg2
+
+# ── 1. Node.js 22 LTS ──────────────────────────────────────
+if ! command -v node &>/dev/null || [[ "$(node -e 'console.log(+process.versions.node.split(".")[0])')" -lt 22 ]]; then
+  echo "==> Installing Node.js 22 LTS"
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  apt-get install -y nodejs
+fi
+echo "Node $(node -v) — npm $(npm -v)"
+
+# ── 2. Caddy ───────────────────────────────────────────────
+if ! command -v caddy &>/dev/null; then
+  echo "==> Installing Caddy"
+  apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | tee /etc/apt/sources.list.d/caddy-stable.list
+  apt-get update -qq
+  apt-get install -y caddy
+fi
+echo "Caddy $(caddy version)"
+
+# ── 3. App user ────────────────────────────────────────────
+if ! id "$APP_USER" &>/dev/null; then
+  echo "==> Creating system user: $APP_USER"
+  useradd --system --no-create-home --shell /bin/false "$APP_USER"
+fi
+
+# ── 4. Copy app ────────────────────────────────────────────
+echo "==> Copying app to $APP_DIR"
+mkdir -p "$APP_DIR"
+rsync -a --delete \
+  --exclude 'node_modules' \
+  --exclude 'dist' \
+  --exclude 'data' \
+  --exclude '.git' \
+  "$(dirname "$0")/" "$APP_DIR/"
+
+# ── 5. Install deps + build ────────────────────────────────
+echo "==> Installing npm dependencies"
+cd "$APP_DIR"
+npm ci --omit=dev
+
+echo "==> Compiling TypeScript"
+npm run build
+
+# ── 6. Create data dir ─────────────────────────────────────
+mkdir -p "$APP_DIR/data"
+chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+
+# ── 7. Caddy config ────────────────────────────────────────
+echo "==> Writing Caddyfile"
+cat > /etc/caddy/Caddyfile <<EOF
+$DOMAIN {
+    reverse_proxy localhost:8000
+}
+EOF
+systemctl reload caddy || systemctl restart caddy
+
+# ── 8. systemd service ─────────────────────────────────────
+echo "==> Installing systemd service"
+cp "$APP_DIR/splittrip.service" /etc/systemd/system/splittrip.service
+sed -i "s|/opt/splittrip|$APP_DIR|g" /etc/systemd/system/splittrip.service
+systemctl daemon-reload
+systemctl enable splittrip
+
+echo ""
+echo "============================================================"
+echo "  TELECHIZAPP deployed to $APP_DIR"
+echo "  Domain: https://$DOMAIN"
+echo ""
+echo "  Edit /etc/systemd/system/splittrip.service to set:"
+echo "    ADMIN_PHONE  ADMIN_NAME  ADMIN_PIN  SECRET_KEY"
+echo ""
+echo "  Then start the service:"
+echo "    sudo systemctl start splittrip"
+echo "    sudo systemctl status splittrip"
+echo "============================================================"

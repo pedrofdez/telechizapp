@@ -1,0 +1,85 @@
+import { Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { db } from './db';
+
+export interface SessionData {
+  userId: number;
+  isAdmin: boolean;
+  created: number;
+}
+
+export interface User {
+  id: number;
+  phone: string;
+  name: string;
+  pin_hash: string;
+  is_admin: number;
+  created_at: string;
+}
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      user?: User;
+      sessionId?: string;
+    }
+  }
+}
+
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const sessions = new Map<string, SessionData>();
+
+export function createSession(userId: number, isAdmin: boolean): string {
+  const id = randomUUID();
+  sessions.set(id, { userId, isAdmin, created: Date.now() });
+  return id;
+}
+
+export function destroySession(id: string): void {
+  sessions.delete(id);
+}
+
+export function getSession(id: string): SessionData | undefined {
+  const s = sessions.get(id);
+  if (!s) return undefined;
+  if (Date.now() - s.created > SESSION_TTL_MS) {
+    sessions.delete(id);
+    return undefined;
+  }
+  return s;
+}
+
+export function hashPin(pin: string): string {
+  return bcrypt.hashSync(pin, 10);
+}
+
+export function verifyPin(pin: string, hash: string): boolean {
+  return bcrypt.compareSync(pin, hash);
+}
+
+export function requireLogin(req: Request, res: Response, next: NextFunction): void {
+  const sid = req.cookies?.session as string | undefined;
+  if (!sid) { res.redirect('/login'); return; }
+
+  const session = getSession(sid);
+  if (!session) { res.redirect('/login'); return; }
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(session.userId) as User | undefined;
+  if (!user) { res.redirect('/login'); return; }
+
+  req.user = user;
+  req.sessionId = sid;
+  next();
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  requireLogin(req, res, () => {
+    if (!req.user?.is_admin) {
+      res.redirect('/login');
+      return;
+    }
+    next();
+  });
+}
