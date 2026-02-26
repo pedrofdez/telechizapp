@@ -54,10 +54,10 @@ rsync -a --delete \
 # ── 5. Install deps + build ────────────────────────────────
 echo "==> Installing npm dependencies"
 cd "$APP_DIR"
-npm ci --omit=dev
+npm ci
 
 echo "==> Compiling TypeScript"
-npm run build
+npx tsc && rm -rf dist/views dist/public && cp -r src/views dist/views && cp -r public dist/public
 
 # ── 6. Create data dir ─────────────────────────────────────
 mkdir -p "$APP_DIR/data"
@@ -74,20 +74,20 @@ systemctl reload caddy || systemctl restart caddy
 
 # ── 8. systemd service ─────────────────────────────────────
 echo "==> Installing systemd service"
-cp "$APP_DIR/splittrip.service" /etc/systemd/system/splittrip.service
-sed -i "s|/opt/splittrip|$APP_DIR|g" /etc/systemd/system/splittrip.service
+cp "$APP_DIR/telechizapp.service" /etc/systemd/system/telechizapp.service
+sed -i "s|/opt/splittrip|$APP_DIR|g" /etc/systemd/system/telechizapp.service
 systemctl daemon-reload
-systemctl enable splittrip
+systemctl enable telechizapp
 
 echo ""
 echo "============================================================"
 echo "  TELECHIZAPP deployed to $APP_DIR"
 echo "  Domain: https://$DOMAIN"
 echo ""
-echo "  Edit /etc/systemd/system/splittrip.service to set:"
+echo "  Edit /etc/systemd/system/telechizapp.service to set:"
 echo "    ADMIN_PHONE  ADMIN_NAME  ADMIN_PIN  SECRET_KEY"
 echo ""
 echo "  Then start the service:"
-echo "    sudo systemctl start splittrip"
-echo "    sudo systemctl status splittrip"
+echo "    sudo systemctl start telechizapp"
+echo "    sudo systemctl status telechizapp"
 echo "============================================================"
