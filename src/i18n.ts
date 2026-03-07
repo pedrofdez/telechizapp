@@ -81,6 +81,14 @@ export interface Translations {
   adminErrorPhone: string;
   adminErrorUserHasTrips: string;
   adminDeleteTrip: string;
+  // access log
+  adminAccessLog: string;
+  adminAccessWho: string;
+  adminAccessIp: string;
+  adminAccessWhen: string;
+  adminAccessResult: string;
+  adminAccessOk: string;
+  adminAccessFail: string;
   // settings
   navSettings: string;
   settingsTitle: string;
@@ -170,6 +178,13 @@ const en: Translations = {
   adminErrorPhone: 'Phone number already in use.',
   adminErrorUserHasTrips: 'Cannot delete user: they have trips. Delete their trips first.',
   adminDeleteTrip: 'Delete trip',
+  adminAccessLog: 'Access Log (last 2 days)',
+  adminAccessWho: 'Who',
+  adminAccessIp: 'IP',
+  adminAccessWhen: 'When',
+  adminAccessResult: 'Result',
+  adminAccessOk: 'OK',
+  adminAccessFail: 'Failed',
   navSettings: 'Settings',
   settingsTitle: 'Change PIN',
   settingsCurrentPin: 'Current PIN',
@@ -257,6 +272,13 @@ const es: Translations = {
   adminErrorPhone: 'Ese número de teléfono ya está en uso.',
   adminErrorUserHasTrips: 'No se puede eliminar el usuario: tiene viajes. Elimina sus viajes primero.',
   adminDeleteTrip: 'Eliminar viaje',
+  adminAccessLog: 'Registro de accesos (últimos 2 días)',
+  adminAccessWho: 'Quién',
+  adminAccessIp: 'IP',
+  adminAccessWhen: 'Cuándo',
+  adminAccessResult: 'Resultado',
+  adminAccessOk: 'OK',
+  adminAccessFail: 'Fallido',
   navSettings: 'Ajustes',
   settingsTitle: 'Cambiar PIN',
   settingsCurrentPin: 'PIN actual',

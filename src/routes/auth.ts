@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
 import { createSession, destroySession, getSession, verifyPin, hashPin, requireLogin } from '../auth';
+import { logAccess } from '../db';
 import { render } from '../template';
 import type { User } from '../auth';
 
@@ -22,12 +23,15 @@ router.post('/login', (req, res) => {
     return;
   }
 
+  const ip = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0].trim() ?? req.socket.remoteAddress ?? '';
   const user = db.prepare('SELECT * FROM users WHERE phone = ?').get(phone) as User | undefined;
   if (!user || !verifyPin(pin, user.pin_hash)) {
+    logAccess(phone, user?.name ?? null, ip, false);
     res.send(render('login.html', { ...res.locals, error: t.loginErrorInvalid }));
     return;
   }
 
+  logAccess(phone, user.name, ip, true);
   const sid = createSession(user.id, Boolean(user.is_admin));
   res.cookie('session', sid, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
   res.redirect('/');

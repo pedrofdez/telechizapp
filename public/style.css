@@ -421,6 +421,7 @@ input, select, button, textarea { font-family: inherit; }
   border: 1px solid var(--border);
 }
 .badge--admin { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+.badge--fail  { background: rgba(239,68,68,0.1); color: #f87171; border-color: rgba(239,68,68,0.3); }
 
 /* ── Inline details/summary (edit row) ── */
 .inline-details summary { list-style: none; cursor: pointer; }

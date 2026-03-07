@@ -24,17 +24,20 @@ function getAdminData() {
     id: number; name: string; created_at: string; created_by_name: string;
     member_count: number; expense_count: number; total_amount: number;
   }[];
-  return { users, trips };
+  const accessLog = db.prepare(
+    'SELECT phone, user_name, ip, success, created_at FROM access_log ORDER BY created_at DESC LIMIT 100'
+  ).all() as { phone: string; user_name: string | null; ip: string; success: number; created_at: string }[];
+  return { users, trips, accessLog };
 }
 
 router.get('/admin', requireAdmin, (req, res) => {
   const user = req.user as User;
-  const { users, trips } = getAdminData();
+  const { users, trips, accessLog } = getAdminData();
   const errorMsg   = (req.query.error   as string | undefined) ?? null;
   const successMsg = (req.query.success as string | undefined) ?? null;
   res.send(render('admin.html', {
     ...res.locals, user, users, userCount: users.length,
-    trips, tripCount: trips.length, error: errorMsg, success: successMsg,
+    trips, tripCount: trips.length, accessLog, error: errorMsg, success: successMsg,
   }));
 });
 

@@ -103,3 +103,29 @@
     </table>
   </div>
 </section>
+
+<section class="admin-section">
+  <h2 class="section-title">{{t.adminAccessLog}}</h2>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{t.adminAccessWho}}</th>
+          <th>{{t.adminAccessIp}}</th>
+          <th>{{t.adminAccessWhen}}</th>
+          <th>{{t.adminAccessResult}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{each accessLog as entry}}
+        <tr>
+          <td>{{if entry.user_name}}{{entry.user_name}}{{else}}{{entry.phone}}{{/if}}</td>
+          <td class="mono">{{entry.ip}}</td>
+          <td class="mono">{{entry.created_at}}</td>
+          <td>{{if entry.success}}<span class="badge badge--admin">{{t.adminAccessOk}}</span>{{else}}<span class="badge badge--fail">{{t.adminAccessFail}}</span>{{/if}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</section>
