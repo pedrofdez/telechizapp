@@ -4,8 +4,17 @@
 # Usage: sudo bash update.sh
 set -euo pipefail
 
+SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="/opt/telechizapp"
 APP_USER="telechizapp"
+
+echo "==> Syncing code to $APP_DIR"
+rsync -a --delete \
+  --exclude 'node_modules' \
+  --exclude 'dist' \
+  --exclude 'data' \
+  --exclude '.git' \
+  "$SRC_DIR/" "$APP_DIR/"
 
 echo "==> Installing dependencies"
 cd "$APP_DIR"
