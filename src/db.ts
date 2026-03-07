@@ -59,8 +59,8 @@ export function initDb(): void {
     );
   `);
 
-  seedAdmin();
-  if (process.env.NODE_ENV !== 'production') seedDevUsers();
+  if (process.env.NODE_ENV === 'production') seedAdmin();
+  else seedDevUsers();
 }
 
 function seedAdmin(): void {
