@@ -75,7 +75,7 @@ export function initDb(): void {
 const LOG_TTL_DAYS = 2;
 
 export function logAccess(phone: string, userName: string | null, ip: string, success: boolean): void {
-  db.prepare('DELETE FROM access_log WHERE created_at < datetime("now", ?)').run(`-${LOG_TTL_DAYS} days`);
+  db.prepare("DELETE FROM access_log WHERE created_at < datetime('now', ?)").run(`-${LOG_TTL_DAYS} days`);
   db.prepare('INSERT INTO access_log (phone, user_name, ip, success) VALUES (?, ?, ?, ?)').run(phone, userName, ip, success ? 1 : 0);
 }
 
