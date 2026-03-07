@@ -4,8 +4,8 @@
 set -euo pipefail
 
 DOMAIN="${1:-}"
-APP_DIR="/opt/splittrip"
-APP_USER="splittrip"
+APP_DIR="/opt/telechizapp"
+APP_USER="telechizapp"
 
 if [[ -z "$DOMAIN" ]]; then
   echo "Usage: sudo bash deploy.sh yourdomain.com"
@@ -75,7 +75,7 @@ systemctl reload caddy || systemctl restart caddy
 # ── 8. systemd service ─────────────────────────────────────
 echo "==> Installing systemd service"
 cp "$APP_DIR/telechizapp.service" /etc/systemd/system/telechizapp.service
-sed -i "s|/opt/splittrip|$APP_DIR|g" /etc/systemd/system/telechizapp.service
+sed -i "s|/opt/telechizapp|$APP_DIR|g" /etc/systemd/system/telechizapp.service
 systemctl daemon-reload
 systemctl enable telechizapp
 

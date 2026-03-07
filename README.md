@@ -83,15 +83,15 @@ The script installs Node 22, [Caddy](https://caddyserver.com) (auto-HTTPS), comp
 Before starting the service, set your credentials:
 
 ```bash
-sudo nano /etc/systemd/system/splittrip.service
+sudo nano /etc/systemd/system/telechizapp.service
 # Edit ADMIN_PHONE, ADMIN_PIN, SECRET_KEY
 
 sudo systemctl daemon-reload
-sudo systemctl start splittrip
+sudo systemctl start telechizapp
 ```
 
-**Logs:** `sudo journalctl -u splittrip -f`
-**Database:** `/opt/splittrip/data/expenses.db` — back this file up regularly.
+**Logs:** `sudo journalctl -u telechizapp -f`
+**Database:** `/opt/telechizapp/data/expenses.db` — back this file up regularly.
 
 ## Settlement algorithm
 
