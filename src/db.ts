@@ -83,12 +83,12 @@ function seedDevUsers(): void {
   const DEV_PIN = '0000';
 
   const devUsers = [
-    { name: 'Pedro',   phone: '+34628889328',  isAdmin: 1 },
-    { name: 'Alvaro',  phone: '+34600000001',  isAdmin: 0 },
-    { name: 'Bruno',   phone: '+34600000002',  isAdmin: 0 },
-    { name: 'Cant',    phone: '+34600000003',  isAdmin: 0 },
-    { name: 'Juan',    phone: '+34600000004',  isAdmin: 0 },
-    { name: 'Sellers', phone: '+346000000005', isAdmin: 0 },
+    { name: 'Pedro',   phone: '628889328', isAdmin: 1 },
+    { name: 'Alvaro',  phone: '600000001', isAdmin: 0 },
+    { name: 'Bruno',   phone: '600000002', isAdmin: 0 },
+    { name: 'Cant',    phone: '600000003', isAdmin: 0 },
+    { name: 'Juan',    phone: '600000004', isAdmin: 0 },
+    { name: 'Sellers', phone: '600000005', isAdmin: 0 },
   ];
 
   const upsert = db.prepare(`

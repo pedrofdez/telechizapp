@@ -10,7 +10,7 @@
       <div class="form-group">
         <label for="phone" class="form-label">{{t.loginPhone}}</label>
         <input id="phone" name="phone" type="tel" class="form-input"
-          placeholder="+34612345678" autocomplete="tel" required />
+          placeholder="612345678" pattern="[6-9]\d{8}" inputmode="numeric" autocomplete="tel" required />
       </div>
       <div class="form-group">
         <label for="pin" class="form-label">{{t.loginPin}}</label>

@@ -79,6 +79,8 @@ export interface Translations {
   adminErrorAllFields: string;
   adminErrorPin: string;
   adminErrorPhone: string;
+  adminErrorUserHasTrips: string;
+  adminDeleteTrip: string;
   // lang switcher
   langLabel: string;
 }
@@ -155,6 +157,8 @@ const en: Translations = {
   adminErrorAllFields: 'All fields required.',
   adminErrorPin: 'PIN must be 4–6 digits.',
   adminErrorPhone: 'Phone number already in use.',
+  adminErrorUserHasTrips: 'Cannot delete user: they have trips. Delete their trips first.',
+  adminDeleteTrip: 'Delete trip',
   langLabel: 'Language',
 };
 
@@ -230,6 +234,8 @@ const es: Translations = {
   adminErrorAllFields: 'Todos los campos son obligatorios.',
   adminErrorPin: 'El PIN debe tener 4–6 dígitos.',
   adminErrorPhone: 'Ese número de teléfono ya está en uso.',
+  adminErrorUserHasTrips: 'No se puede eliminar el usuario: tiene viajes. Elimina sus viajes primero.',
+  adminDeleteTrip: 'Eliminar viaje',
   langLabel: 'Idioma',
 };
 
@@ -305,6 +311,8 @@ const fr: Translations = {
   adminErrorAllFields: 'Tous les champs sont requis.',
   adminErrorPin: 'Le PIN doit comporter 4 à 6 chiffres.',
   adminErrorPhone: 'Ce numéro de téléphone est déjà utilisé.',
+  adminErrorUserHasTrips: 'Impossible de supprimer l\'utilisateur : il a des voyages. Supprimez ses voyages d\'abord.',
+  adminDeleteTrip: 'Supprimer le voyage',
   langLabel: 'Langue',
 };
 

@@ -76,10 +76,27 @@ router.post('/admin/user/:id/edit', requireAdmin, (req, res) => {
 });
 
 router.post('/admin/user/:id/delete', requireAdmin, (req, res) => {
+  const { t } = res.locals;
   const uid = Number(req.params.id);
   const target = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(uid) as { is_admin: number } | undefined;
   if (!target || target.is_admin) { res.redirect('/admin?error=1'); return; }
+  const hasTrips = db.prepare('SELECT 1 FROM trips WHERE created_by = ? LIMIT 1').get(uid);
+  if (hasTrips) {
+    const { users, trips } = getAdminData();
+    const user = req.user as User;
+    res.send(render('admin.html', {
+      ...res.locals, user, users, userCount: users.length,
+      trips, tripCount: trips.length, error: t.adminErrorUserHasTrips, success: null,
+    }));
+    return;
+  }
   db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+  res.redirect('/admin?success=1');
+});
+
+router.post('/admin/trip/:id/delete', requireAdmin, (req, res) => {
+  const tid = Number(req.params.id);
+  db.prepare('DELETE FROM trips WHERE id = ?').run(tid);
   res.redirect('/admin?success=1');
 });
 

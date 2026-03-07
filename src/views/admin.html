@@ -11,7 +11,7 @@
     <form method="POST" action="/admin/user/add" class="form form--inline">
       <div class="form-group">
         <label class="form-label">{{t.adminPhone}}</label>
-        <input name="phone" type="tel" class="form-input" placeholder="+34612345678" required />
+        <input name="phone" type="tel" class="form-input" placeholder="612345678" pattern="[6-9]\d{8}" inputmode="numeric" required />
       </div>
       <div class="form-group">
         <label class="form-label">{{t.adminName}}</label>
@@ -90,7 +90,13 @@
           <td>{{t_row.member_count}}</td>
           <td>{{t_row.expense_count}}</td>
           <td class="mono">{{t_row.total_amount}}</td>
-          <td><a href="/trip/{{t_row.id}}" class="btn btn--ghost btn--tiny">{{t.adminView}}</a></td>
+          <td>
+            <a href="/trip/{{t_row.id}}" class="btn btn--ghost btn--tiny">{{t.adminView}}</a>
+            <form method="POST" action="/admin/trip/{{t_row.id}}/delete" style="display:inline"
+              onsubmit="return confirm('{{t.adminDeleteTrip}}: {{t_row.name}}?')">
+              <button type="submit" class="btn btn--danger btn--tiny">{{t.adminDelete}}</button>
+            </form>
+          </td>
         </tr>
         {{/each}}
       </tbody>
