@@ -98,6 +98,12 @@ input, select, button, textarea { font-family: inherit; }
   background: var(--accent);
   color: #fff;
 }
+.lang-switcher--fixed {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 100;
+}
 .lang-switcher--login {
   margin-top: 1.25rem;
   justify-content: center;

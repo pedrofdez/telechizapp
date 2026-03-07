@@ -15,12 +15,6 @@
     <a class="nav-brand" href="/">✈ Telechizapp</a>
     <div class="nav-links">
       <span class="nav-user">{{user.name}}</span>
-      <div class="lang-switcher">
-        {{each langs as l}}
-        <a href="/set-lang?lang={{l}}&back={{currentPath}}"
-           class="lang-btn {{if l == lang}}lang-btn--active{{/if}}">{{l}}</a>
-        {{/each}}
-      </div>
       {{if user.is_admin}}<a href="/admin" class="nav-link nav-link--admin">{{t.navAdmin}}</a>{{/if}}
       <a href="/settings" class="nav-link">{{t.navSettings}}</a>
       <a href="/logout" class="nav-link">{{t.navLogout}}</a>
@@ -30,5 +24,11 @@
   <main class="main">
     {{!body}}
   </main>
+  <div class="lang-switcher lang-switcher--fixed">
+    {{each langs as l}}
+    <a href="/set-lang?lang={{l}}&back={{currentPath}}"
+       class="lang-btn {{if l == lang}}lang-btn--active{{/if}}">{{l}}</a>
+    {{/each}}
+  </div>
 </body>
 </html>

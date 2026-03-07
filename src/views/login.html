@@ -20,11 +20,5 @@
       </div>
       <button type="submit" class="btn btn--primary btn--full">{{t.loginSubmit}}</button>
     </form>
-    <div class="lang-switcher lang-switcher--login">
-      {{each langs as l}}
-      <a href="/set-lang?lang={{l}}&back=/login"
-         class="lang-btn {{if l == lang}}lang-btn--active{{/if}}">{{l}}</a>
-      {{/each}}
-    </div>
   </div>
 </div>

@@ -1,4 +1,4 @@
-export type Lang = 'en' | 'es' | 'fr';
+export type Lang = 'en' | 'es';
 
 export interface Translations {
   // nav
@@ -270,97 +270,11 @@ const es: Translations = {
   langLabel: 'Idioma',
 };
 
-const fr: Translations = {
-  navAdmin: 'Admin',
-  navLogout: 'Déconnexion',
-  loginTitle: 'Telechizapp',
-  loginSubtitle: 'Suivez vos dépenses, réglez facilement',
-  loginPhone: 'Numéro de téléphone',
-  loginPin: 'Code PIN',
-  loginPinPlaceholder: '4–6 chiffres',
-  loginSubmit: 'Se connecter',
-  loginErrorRequired: 'Le téléphone et le PIN sont requis.',
-  loginErrorInvalid: 'Numéro de téléphone ou PIN incorrect.',
-  dashTitle: 'Mes voyages',
-  dashNewTrip: '+ Nouveau voyage',
-  dashExpenses: 'dépenses',
-  dashNoTrips: 'Aucun voyage pour l\'instant.',
-  dashCreateFirst: 'Créez votre premier voyage',
-  tripFormTitle: 'Nouveau voyage',
-  tripFormBack: '← Retour',
-  tripFormName: 'Nom du voyage',
-  tripFormNamePlaceholder: 'ex. Voyage d\'été 2025',
-  tripFormMembers: 'Participants',
-  tripFormMembersHint: 'Vous êtes automatiquement inclus.',
-  tripFormCreate: 'Créer le voyage',
-  tripFormErrorName: 'Le nom du voyage est requis.',
-  tripBack: '← Voyages',
-  tripAddExpense: '+ Ajouter une dépense',
-  tripMembers: 'participants',
-  tripSettlements: 'Plan de remboursement',
-  tripAllSettled: 'Tout est réglé !',
-  tripBalances: 'Soldes',
-  tripPaid: 'Payé',
-  tripOwes: 'Doit',
-  tripExpenses: 'Dépenses',
-  tripPaidBy: 'Payé par',
-  tripSplit: 'Réparti :',
-  tripDelete: 'Supprimer',
-  tripNoExpenses: 'Aucune dépense pour l\'instant.',
-  tripAddOne: 'Ajoutez-en une !',
-  expTitle: 'Ajouter une dépense',
-  expBack: '← Retour',
-  expDescription: 'Description',
-  expDescPlaceholder: 'ex. Dîner chez Mamma',
-  expAmount: 'Montant',
-  expDate: 'Date',
-  expPaidBy: 'Payé par',
-  expSplitBetween: 'Répartir entre',
-  expSubmit: 'Ajouter la dépense',
-  expError: 'Tous les champs sont requis et le montant doit être positif.',
-  adminTitle: 'Panneau d\'administration',
-  adminAddUser: 'Ajouter un utilisateur',
-  adminPhone: 'Téléphone',
-  adminName: 'Nom',
-  adminPin: 'PIN',
-  adminNewPin: 'Nouveau PIN (optionnel)',
-  adminAdd: 'Ajouter',
-  adminUsers: 'Utilisateurs',
-  adminTrips: 'Tous les voyages',
-  adminRole: 'Rôle',
-  adminActions: 'Actions',
-  adminRoleAdmin: 'Admin',
-  adminRoleUser: 'Utilisateur',
-  adminEdit: 'Modifier',
-  adminSave: 'Enregistrer',
-  adminDelete: 'Supprimer',
-  adminView: 'Voir',
-  adminCreatedBy: 'Créé par',
-  adminMembers: 'Participants',
-  adminExpenses: 'Dépenses',
-  adminTotal: 'Total',
-  adminErrorAllFields: 'Tous les champs sont requis.',
-  adminErrorPin: 'Le PIN doit comporter 4 à 6 chiffres.',
-  adminErrorPhone: 'Ce numéro de téléphone est déjà utilisé.',
-  adminErrorUserHasTrips: 'Impossible de supprimer l\'utilisateur : il a des voyages. Supprimez ses voyages d\'abord.',
-  adminDeleteTrip: 'Supprimer le voyage',
-  navSettings: 'Paramètres',
-  settingsTitle: 'Changer le PIN',
-  settingsCurrentPin: 'PIN actuel',
-  settingsNewPin: 'Nouveau PIN',
-  settingsConfirmPin: 'Confirmer le nouveau PIN',
-  settingsSave: 'Enregistrer',
-  settingsErrorCurrent: 'Le PIN actuel est incorrect.',
-  settingsErrorMatch: 'Les nouveaux PINs ne correspondent pas.',
-  settingsErrorFormat: 'Le PIN doit comporter 4 à 6 chiffres.',
-  settingsSuccess: 'PIN mis à jour avec succès.',
-  langLabel: 'Langue',
-};
 
-export const SUPPORTED_LANGS: Lang[] = ['en', 'es', 'fr'];
-export const LANG_NAMES: Record<Lang, string> = { en: 'English', es: 'Español', fr: 'Français' };
+export const SUPPORTED_LANGS: Lang[] = ['en', 'es'];
+export const LANG_NAMES: Record<Lang, string> = { en: 'English', es: 'Español' };
 
-const translations: Record<Lang, Translations> = { en, es, fr };
+const translations: Record<Lang, Translations> = { en, es };
 
 export function getTranslations(lang: Lang): Translations {
   return translations[lang] ?? translations.en;
