@@ -81,6 +81,17 @@ export interface Translations {
   adminErrorPhone: string;
   adminErrorUserHasTrips: string;
   adminDeleteTrip: string;
+  // settings
+  navSettings: string;
+  settingsTitle: string;
+  settingsCurrentPin: string;
+  settingsNewPin: string;
+  settingsConfirmPin: string;
+  settingsSave: string;
+  settingsErrorCurrent: string;
+  settingsErrorMatch: string;
+  settingsErrorFormat: string;
+  settingsSuccess: string;
   // lang switcher
   langLabel: string;
 }
@@ -159,6 +170,16 @@ const en: Translations = {
   adminErrorPhone: 'Phone number already in use.',
   adminErrorUserHasTrips: 'Cannot delete user: they have trips. Delete their trips first.',
   adminDeleteTrip: 'Delete trip',
+  navSettings: 'Settings',
+  settingsTitle: 'Change PIN',
+  settingsCurrentPin: 'Current PIN',
+  settingsNewPin: 'New PIN',
+  settingsConfirmPin: 'Confirm new PIN',
+  settingsSave: 'Save',
+  settingsErrorCurrent: 'Current PIN is incorrect.',
+  settingsErrorMatch: 'New PINs do not match.',
+  settingsErrorFormat: 'PIN must be 4–6 digits.',
+  settingsSuccess: 'PIN updated successfully.',
   langLabel: 'Language',
 };
 
@@ -236,6 +257,16 @@ const es: Translations = {
   adminErrorPhone: 'Ese número de teléfono ya está en uso.',
   adminErrorUserHasTrips: 'No se puede eliminar el usuario: tiene viajes. Elimina sus viajes primero.',
   adminDeleteTrip: 'Eliminar viaje',
+  navSettings: 'Ajustes',
+  settingsTitle: 'Cambiar PIN',
+  settingsCurrentPin: 'PIN actual',
+  settingsNewPin: 'Nuevo PIN',
+  settingsConfirmPin: 'Confirmar nuevo PIN',
+  settingsSave: 'Guardar',
+  settingsErrorCurrent: 'El PIN actual es incorrecto.',
+  settingsErrorMatch: 'Los nuevos PINs no coinciden.',
+  settingsErrorFormat: 'El PIN debe tener 4–6 dígitos.',
+  settingsSuccess: 'PIN actualizado correctamente.',
   langLabel: 'Idioma',
 };
 
@@ -313,6 +344,16 @@ const fr: Translations = {
   adminErrorPhone: 'Ce numéro de téléphone est déjà utilisé.',
   adminErrorUserHasTrips: 'Impossible de supprimer l\'utilisateur : il a des voyages. Supprimez ses voyages d\'abord.',
   adminDeleteTrip: 'Supprimer le voyage',
+  navSettings: 'Paramètres',
+  settingsTitle: 'Changer le PIN',
+  settingsCurrentPin: 'PIN actuel',
+  settingsNewPin: 'Nouveau PIN',
+  settingsConfirmPin: 'Confirmer le nouveau PIN',
+  settingsSave: 'Enregistrer',
+  settingsErrorCurrent: 'Le PIN actuel est incorrect.',
+  settingsErrorMatch: 'Les nouveaux PINs ne correspondent pas.',
+  settingsErrorFormat: 'Le PIN doit comporter 4 à 6 chiffres.',
+  settingsSuccess: 'PIN mis à jour avec succès.',
   langLabel: 'Langue',
 };
 

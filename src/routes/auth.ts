@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { createSession, destroySession, getSession, verifyPin } from '../auth';
+import { createSession, destroySession, getSession, verifyPin, hashPin, requireLogin } from '../auth';
 import { render } from '../template';
 import type { User } from '../auth';
 
@@ -31,6 +31,30 @@ router.post('/login', (req, res) => {
   const sid = createSession(user.id, Boolean(user.is_admin));
   res.cookie('session', sid, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
   res.redirect('/');
+});
+
+router.get('/settings', requireLogin, (req, res) => {
+  res.send(render('settings.html', { ...res.locals, error: null, success: null }));
+});
+
+router.post('/settings', requireLogin, (req, res) => {
+  const { t } = res.locals;
+  const user = req.user as User;
+  const current = (req.body?.current_pin as string ?? '').trim();
+  const newPin  = (req.body?.new_pin     as string ?? '').trim();
+  const confirm = (req.body?.confirm_pin as string ?? '').trim();
+
+  const renderErr = (error: string) =>
+    render('settings.html', { ...res.locals, error, success: null });
+
+  if (!/^\d{4,6}$/.test(newPin)) { res.send(renderErr(t.settingsErrorFormat)); return; }
+  if (newPin !== confirm)         { res.send(renderErr(t.settingsErrorMatch));  return; }
+
+  const fresh = db.prepare('SELECT pin_hash FROM users WHERE id = ?').get(user.id) as { pin_hash: string };
+  if (!verifyPin(current, fresh.pin_hash)) { res.send(renderErr(t.settingsErrorCurrent)); return; }
+
+  db.prepare('UPDATE users SET pin_hash = ? WHERE id = ?').run(hashPin(newPin), user.id);
+  res.send(render('settings.html', { ...res.locals, error: null, success: t.settingsSuccess }));
 });
 
 router.get('/logout', (req, res) => {
