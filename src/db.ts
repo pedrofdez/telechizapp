@@ -83,7 +83,7 @@ function seedDevUsers(): void {
   const DEV_PIN = '0000';
 
   const devUsers = [
-    { name: 'Pedro',   phone: '628889328', isAdmin: 1 },
+    { name: 'Pedro',   phone: '600000000', isAdmin: 1 },
     { name: 'Alvaro',  phone: '600000001', isAdmin: 0 },
     { name: 'Bruno',   phone: '600000002', isAdmin: 0 },
     { name: 'Cant',    phone: '600000003', isAdmin: 0 },

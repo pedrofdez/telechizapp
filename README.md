@@ -32,14 +32,14 @@ Open [http://localhost:8000](http://localhost:8000).
 
 In development, the following test users are seeded automatically on first run (all with PIN `0000`):
 
-| Name    | Phone          | Role  |
-|---------|----------------|-------|
-| Pedro   | +34628889328   | Admin |
-| Alvaro  | +34600000001   |       |
-| Bruno   | +34600000002   |       |
-| Cant    | +34600000003   |       |
-| Juan    | +34600000004   |       |
-| Sellers | +346000000005  |       |
+| Name    | Phone     | Role  |
+|---------|-----------|-------|
+| Pedro   | 600000000 | Admin |
+| Alvaro  | 600000001 |       |
+| Bruno   | 600000002 |       |
+| Cant    | 600000003 |       |
+| Juan    | 600000004 |       |
+| Sellers | 600000005 |       |
 
 ### Hot reload (development)
 
