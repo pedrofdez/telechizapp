@@ -3,6 +3,7 @@ import { requireLogin } from '../auth';
 import { db } from '../db';
 import { render } from '../template';
 import { getBalances, calculateSettlements } from '../services/settlements';
+import { listNights } from '../services/accommodation';
 import type { User } from '../auth';
 
 const router = Router();
@@ -77,6 +78,7 @@ router.get('/trip/:id', requireLogin, (req, res) => {
 
   const expenses = db.prepare(`
     SELECT e.id, e.description, e.amount, e.expense_date, e.paid_by,
+      e.type, e.from_date, e.to_date,
       u.name AS paid_by_name, e.created_at,
       (SELECT GROUP_CONCAT(u2.name, ', ')
        FROM expense_splits es2 JOIN users u2 ON u2.id = es2.user_id
@@ -88,12 +90,36 @@ router.get('/trip/:id', requireLogin, (req, res) => {
   `).all(tripId) as {
     id: number; description: string; amount: number; expense_date: string;
     paid_by: number; paid_by_name: string; created_at: string; split_names: string;
+    type: string; from_date: string | null; to_date: string | null;
   }[];
 
-  const expensesAnnotated = expenses.map(e => ({
-    ...e,
-    canDelete: e.paid_by === user.id || Boolean(user.is_admin),
-  }));
+  const splitRows = db.prepare(`
+    SELECT es.expense_id, es.share_amount, u.name
+    FROM expense_splits es
+    JOIN users u ON u.id = es.user_id
+    JOIN expenses e ON e.id = es.expense_id
+    WHERE e.trip_id = ?
+    ORDER BY u.name
+  `).all(tripId) as { expense_id: number; share_amount: number; name: string }[];
+  const splitsByExpense = new Map<number, { name: string; share_amount: number }[]>();
+  for (const r of splitRows) {
+    if (!splitsByExpense.has(r.expense_id)) splitsByExpense.set(r.expense_id, []);
+    splitsByExpense.get(r.expense_id)!.push({ name: r.name, share_amount: r.share_amount });
+  }
+
+  const expensesAnnotated = expenses.map(e => {
+    const isAccommodation = e.type === 'accommodation';
+    const nightsCount = isAccommodation && e.from_date && e.to_date
+      ? listNights(e.from_date, e.to_date).length : 0;
+    return {
+      ...e,
+      isAccommodation,
+      nightsCount,
+      splits: splitsByExpense.get(e.id) ?? [],
+      canDelete: e.paid_by === user.id || Boolean(user.is_admin),
+      canEdit:   e.paid_by === user.id || Boolean(user.is_admin),
+    };
+  });
 
   const rawBalances = getBalances(tripId);
   const balances = rawBalances.map(b => ({

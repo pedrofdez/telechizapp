@@ -45,6 +45,7 @@ export interface Translations {
   tripAddOne: string;
   // expense form
   expTitle: string;
+  expEditTitle: string;
   expBack: string;
   expDescription: string;
   expDescPlaceholder: string;
@@ -53,7 +54,20 @@ export interface Translations {
   expPaidBy: string;
   expSplitBetween: string;
   expSubmit: string;
+  expUpdate: string;
   expError: string;
+  expType: string;
+  expTypeStandard: string;
+  expTypeAccommodation: string;
+  expFrom: string;
+  expTo: string;
+  expCheckoutHint: string;
+  expWhoStays: string;
+  expPickDatesFirst: string;
+  expNights: string;
+  expErrorDateRange: string;
+  expErrorEmptyNight: string;
+  tripEdit: string;
   // admin
   adminTitle: string;
   adminAddUser: string;
@@ -143,6 +157,7 @@ const en: Translations = {
   tripNoExpenses: 'No expenses yet.',
   tripAddOne: 'Add one!',
   expTitle: 'Add Expense',
+  expEditTitle: 'Edit Expense',
   expBack: '← Back',
   expDescription: 'Description',
   expDescPlaceholder: "e.g. Dinner at Mamma's",
@@ -151,7 +166,20 @@ const en: Translations = {
   expPaidBy: 'Paid by',
   expSplitBetween: 'Split between',
   expSubmit: 'Add expense',
+  expUpdate: 'Save changes',
   expError: 'All fields are required and amount must be positive.',
+  expType: 'Type',
+  expTypeStandard: 'Standard',
+  expTypeAccommodation: 'Accommodation',
+  expFrom: 'Check-in',
+  expTo: 'Check-out',
+  expCheckoutHint: 'Check-out night is not counted.',
+  expWhoStays: 'Who stays each night?',
+  expPickDatesFirst: 'Pick check-in and check-out to assign nights.',
+  expNights: 'nights',
+  expErrorDateRange: 'Check-out must be after check-in.',
+  expErrorEmptyNight: 'Every night must have at least one person staying.',
+  tripEdit: 'Edit',
   adminTitle: 'Admin Panel',
   adminAddUser: 'Add User',
   adminPhone: 'Phone',
@@ -237,6 +265,7 @@ const es: Translations = {
   tripNoExpenses: 'Sin gastos todavía.',
   tripAddOne: '¡Añade uno!',
   expTitle: 'Añadir gasto',
+  expEditTitle: 'Editar gasto',
   expBack: '← Volver',
   expDescription: 'Descripción',
   expDescPlaceholder: 'p.ej. Cena en casa de Mamá',
@@ -245,7 +274,20 @@ const es: Translations = {
   expPaidBy: 'Pagado por',
   expSplitBetween: 'Dividir entre',
   expSubmit: 'Añadir gasto',
+  expUpdate: 'Guardar cambios',
   expError: 'Todos los campos son obligatorios y el importe debe ser positivo.',
+  expType: 'Tipo',
+  expTypeStandard: 'Normal',
+  expTypeAccommodation: 'Alojamiento',
+  expFrom: 'Entrada',
+  expTo: 'Salida',
+  expCheckoutHint: 'La noche de salida no cuenta.',
+  expWhoStays: '¿Quién se queda cada noche?',
+  expPickDatesFirst: 'Elige entrada y salida para asignar noches.',
+  expNights: 'noches',
+  expErrorDateRange: 'La salida debe ser posterior a la entrada.',
+  expErrorEmptyNight: 'Cada noche debe tener al menos una persona.',
+  tripEdit: 'Editar',
   adminTitle: 'Panel de administración',
   adminAddUser: 'Añadir usuario',
   adminPhone: 'Teléfono',

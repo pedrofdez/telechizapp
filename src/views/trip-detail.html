@@ -56,13 +56,23 @@
     {{each expenses as e}}
     <div class="expense-item">
       <div class="expense-item__main">
-        <span class="expense-item__desc">🧾 {{e.description}}</span>
+        <span class="expense-item__desc">{{if e.isAccommodation}}🛏{{else}}🧾{{/if}} {{e.description}}</span>
         <span class="expense-item__amount mono">{{e.amount}}</span>
       </div>
       <div class="expense-item__meta">
         <span class="expense-item__payer">{{t.tripPaidBy}} {{e.paid_by_name}}</span>
+        {{if e.isAccommodation}}
+        <span class="expense-item__date mono">{{e.from_date}} → {{e.to_date}} ({{e.nightsCount}} {{t.expNights}})</span>
+        <span class="expense-item__split">
+          {{each e.splits as s}}<span class="share-chip">{{s.name}} <span class="mono">{{s.share_amount}}</span></span>{{/each}}
+        </span>
+        {{else}}
         <span class="expense-item__date">{{e.expense_date}}</span>
         <span class="expense-item__split">{{t.tripSplit}} {{e.split_names}}</span>
+        {{/if}}
+        {{if e.canEdit}}
+        <a href="/expense/{{e.id}}/edit" class="btn btn--ghost btn--tiny">{{t.tripEdit}}</a>
+        {{/if}}
         {{if e.canDelete}}
         <a href="/expense/{{e.id}}/delete"
            class="btn btn--danger btn--tiny"

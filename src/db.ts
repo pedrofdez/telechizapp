@@ -48,6 +48,9 @@ export function initDb(): void {
       description TEXT NOT NULL,
       amount REAL NOT NULL,
       expense_date TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'standard',
+      from_date TEXT,
+      to_date TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -56,6 +59,13 @@ export function initDb(): void {
       expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id),
       share_amount REAL NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS expense_nights (
+      expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      night_date TEXT NOT NULL,
+      PRIMARY KEY (expense_id, user_id, night_date)
     );
 
     CREATE TABLE IF NOT EXISTS access_log (
@@ -67,6 +77,15 @@ export function initDb(): void {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // Idempotent schema upgrades for existing DBs created before these columns existed.
+  for (const sql of [
+    "ALTER TABLE expenses ADD COLUMN type TEXT NOT NULL DEFAULT 'standard'",
+    "ALTER TABLE expenses ADD COLUMN from_date TEXT",
+    "ALTER TABLE expenses ADD COLUMN to_date TEXT",
+  ]) {
+    try { db.exec(sql); } catch { /* column already exists */ }
+  }
 
   if (process.env.NODE_ENV === 'production') seedAdmin();
   else seedDevUsers();

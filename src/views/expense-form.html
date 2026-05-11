@@ -1,5 +1,5 @@
 <div class="page-header">
-  <h1 class="page-title">{{t.expTitle}}</h1>
+  <h1 class="page-title">{{if mode == "edit"}}{{t.expEditTitle}}{{else}}{{t.expTitle}}{{/if}}</h1>
   <a href="/trip/{{tripId}}" class="btn btn--ghost">{{t.expBack}}</a>
 </div>
 
@@ -8,43 +8,188 @@
 {{/if}}
 
 <div class="card">
-  <form method="POST" action="/trip/{{tripId}}/add" class="form">
+  <form method="POST" action="{{action}}" class="form" id="expense-form">
+
+    <div class="form-group">
+      <label class="form-label">{{t.expType}}</label>
+      <div class="type-toggle">
+        <label class="type-toggle__opt">
+          <input type="radio" name="type" value="standard" {{if !isAccommodation}}checked{{/if}}>
+          <span>🧾 {{t.expTypeStandard}}</span>
+        </label>
+        <label class="type-toggle__opt">
+          <input type="radio" name="type" value="accommodation" {{if isAccommodation}}checked{{/if}}>
+          <span>🛏 {{t.expTypeAccommodation}}</span>
+        </label>
+      </div>
+    </div>
+
     <div class="form-group">
       <label for="description" class="form-label">{{t.expDescription}}</label>
       <input id="description" name="description" type="text" class="form-input"
-        placeholder="{{t.expDescPlaceholder}}" required />
+        placeholder="{{t.expDescPlaceholder}}" value="{{draft.description}}" required />
     </div>
+
     <div class="form-row">
       <div class="form-group">
         <label for="amount" class="form-label">{{t.expAmount}}</label>
         <input id="amount" name="amount" type="number" step="0.01" min="0.01"
-          class="form-input mono" placeholder="0.00" required />
+          class="form-input mono" placeholder="0.00" value="{{draft.amount}}" required />
       </div>
+      <div class="form-group">
+        <label for="paid_by" class="form-label">{{t.expPaidBy}}</label>
+        <select id="paid_by" name="paid_by" class="form-select" required>
+          {{each members as m}}
+          <option value="{{m.id}}" {{if m.id == draft.paid_by}}selected{{/if}}>{{m.name}}</option>
+          {{/each}}
+        </select>
+      </div>
+    </div>
+
+    <div data-panel="standard">
       <div class="form-group">
         <label for="expense_date" class="form-label">{{t.expDate}}</label>
         <input id="expense_date" name="expense_date" type="date"
-          class="form-input" value="{{today}}" required />
+          class="form-input" value="{{draft.expense_date}}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">{{t.expSplitBetween}}</label>
+        <div class="checkbox-grid">
+          {{each stdMembers as m}}
+          <label class="checkbox-item">
+            <input type="checkbox" name="split_with" value="{{m.id}}" {{if m.isInSplit}}checked{{/if}} />
+            <span class="checkbox-item__name">{{m.name}}</span>
+          </label>
+          {{/each}}
+        </div>
       </div>
     </div>
-    <div class="form-group">
-      <label for="paid_by" class="form-label">{{t.expPaidBy}}</label>
-      <select id="paid_by" name="paid_by" class="form-select" required>
-        {{each members as m}}
-        <option value="{{m.id}}" {{if m.id == user.id}}selected{{/if}}>{{m.name}}</option>
-        {{/each}}
-      </select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">{{t.expSplitBetween}}</label>
-      <div class="checkbox-grid">
-        {{each members as m}}
-        <label class="checkbox-item">
-          <input type="checkbox" name="split_with" value="{{m.id}}" checked />
-          <span class="checkbox-item__name">{{m.name}}</span>
-        </label>
-        {{/each}}
+
+    <div data-panel="accommodation">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="from_date" class="form-label">{{t.expFrom}}</label>
+          <input id="from_date" name="from_date" type="date" class="form-input" value="{{draft.from_date}}" />
+        </div>
+        <div class="form-group">
+          <label for="to_date" class="form-label">{{t.expTo}}</label>
+          <input id="to_date" name="to_date" type="date" class="form-input" value="{{draft.to_date}}" />
+        </div>
+      </div>
+      <p class="form-hint">{{t.expCheckoutHint}}</p>
+
+      <div class="form-group">
+        <label class="form-label">{{t.expWhoStays}}</label>
+        <div id="nights-matrix" class="nights-list-wrap">
+          {{if hasMatrix}}
+          <div class="nights-list">
+            {{each nightRows as row}}
+            <div class="night-row">
+              <div class="night-row__date mono">{{row.date}}</div>
+              <div class="night-row__members">
+                {{each row.members as m}}
+                <label class="chip-cb">
+                  <input type="checkbox" name="night" value="{{m.value}}" {{if m.checked}}checked{{/if}}>
+                  <span>{{m.name}}</span>
+                </label>
+                {{/each}}
+              </div>
+            </div>
+            {{/each}}
+          </div>
+          {{else}}
+          <p class="no-data">{{t.expPickDatesFirst}}</p>
+          {{/if}}
+        </div>
       </div>
     </div>
-    <button type="submit" class="btn btn--primary">{{t.expSubmit}}</button>
+
+    <button type="submit" class="btn btn--primary">
+      {{if mode == "edit"}}{{t.expUpdate}}{{else}}{{t.expSubmit}}{{/if}}
+    </button>
   </form>
 </div>
+
+<script id="members-data" type="application/json">{{!membersJson}}</script>
+<script>
+(function () {
+  var members = JSON.parse(document.getElementById('members-data').textContent);
+  var stdPanel = document.querySelector('[data-panel="standard"]');
+  var accPanel = document.querySelector('[data-panel="accommodation"]');
+  var fromInput = document.getElementById('from_date');
+  var toInput   = document.getElementById('to_date');
+  var dateInput = document.getElementById('expense_date');
+  var matrix    = document.getElementById('nights-matrix');
+  var noDataMsg = {{!noDataMsgJson}};
+
+  function syncType() {
+    var sel = document.querySelector('input[name="type"]:checked');
+    var t = sel ? sel.value : 'standard';
+    var stdActive = t === 'standard';
+    stdPanel.hidden = !stdActive;
+    accPanel.hidden = stdActive;
+    // Disable inputs in the hidden panel so they don't submit.
+    setDisabled(stdPanel, !stdActive);
+    setDisabled(accPanel, stdActive);
+  }
+
+  function setDisabled(root, disabled) {
+    var els = root.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < els.length; i++) els[i].disabled = disabled;
+  }
+
+  function addDay(s) {
+    var p = s.split('-').map(Number);
+    var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    dt.setUTCDate(dt.getUTCDate() + 1);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function rebuildMatrix() {
+    var from = fromInput.value;
+    var to   = toInput.value;
+    var checked = {};
+    var current = matrix.querySelectorAll('input[name="night"]:checked');
+    for (var i = 0; i < current.length; i++) checked[current[i].value] = true;
+
+    if (!from || !to || from >= to) {
+      matrix.innerHTML = '<p class="no-data">' + escapeHtml(noDataMsg) + '</p>';
+      return;
+    }
+
+    var nights = [];
+    var cur = from;
+    while (cur < to) { nights.push(cur); cur = addDay(cur); }
+
+    var html = '<div class="nights-list">';
+    for (var ni = 0; ni < nights.length; ni++) {
+      var n = nights[ni];
+      html += '<div class="night-row">';
+      html += '<div class="night-row__date mono">' + escapeHtml(n) + '</div>';
+      html += '<div class="night-row__members">';
+      for (var mi = 0; mi < members.length; mi++) {
+        var m = members[mi];
+        var val = n + ':' + m.id;
+        var c = checked[val] ? ' checked' : '';
+        html += '<label class="chip-cb"><input type="checkbox" name="night" value="'
+             + val + '"' + c + '><span>' + escapeHtml(m.name) + '</span></label>';
+      }
+      html += '</div></div>';
+    }
+    html += '</div>';
+    matrix.innerHTML = html;
+  }
+
+  var radios = document.querySelectorAll('input[name="type"]');
+  for (var i = 0; i < radios.length; i++) radios[i].addEventListener('change', syncType);
+  fromInput.addEventListener('change', rebuildMatrix);
+  toInput.addEventListener('change', rebuildMatrix);
+  syncType();
+})();
+</script>
