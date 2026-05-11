@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# TELECHIZAPP (Telechizapp) — one-command VPS deploy script
-# Usage: sudo bash deploy.sh yourdomain.com
+# TELECHIZAPP — one-shot VPS deploy
+#
+# Prerequisite: clone this repo into /opt/telechizapp first, then run from there.
+#   sudo apt-get update && sudo apt-get install -y git
+#   sudo git clone https://github.com/YOUR_USER/telechizapp.git /opt/telechizapp
+#   cd /opt/telechizapp
+#   sudo bash deploy.sh yourdomain.com
 set -euo pipefail
 
 DOMAIN="${1:-}"
@@ -12,9 +17,19 @@ if [[ -z "$DOMAIN" ]]; then
   exit 1
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ "$SCRIPT_DIR" != "$APP_DIR" ]]; then
+  echo "ERROR: deploy.sh must be run from $APP_DIR (a git clone of the repo)."
+  echo ""
+  echo "  sudo git clone https://github.com/YOUR_USER/telechizapp.git $APP_DIR"
+  echo "  cd $APP_DIR"
+  echo "  sudo bash deploy.sh $DOMAIN"
+  exit 1
+fi
+
 echo "==> Updating system packages"
 apt-get update -qq
-apt-get install -y -qq curl gnupg2
+apt-get install -y -qq curl gnupg2 git
 
 # ── 1. Node.js 22 LTS ──────────────────────────────────────
 if ! command -v node &>/dev/null || [[ "$(node -e 'console.log(+process.versions.node.split(".")[0])')" -lt 22 ]]; then
@@ -41,17 +56,10 @@ if ! id "$APP_USER" &>/dev/null; then
   useradd --system --no-create-home --shell /bin/false "$APP_USER"
 fi
 
-# ── 4. Copy app ────────────────────────────────────────────
-echo "==> Copying app to $APP_DIR"
-mkdir -p "$APP_DIR"
-rsync -a --delete \
-  --exclude 'node_modules' \
-  --exclude 'dist' \
-  --exclude 'data' \
-  --exclude '.git' \
-  "$(dirname "$0")/" "$APP_DIR/"
+# ── 4. Allow root to run git in this dir (owned by APP_USER post-chown) ───
+git config --global --add safe.directory "$APP_DIR" || true
 
-# ── 5. Install deps + build ────────────────────────────────
+# ── 5. Install deps + build (in place — APP_DIR is the git clone) ─────────
 echo "==> Installing npm dependencies"
 cd "$APP_DIR"
 npm ci
@@ -75,7 +83,6 @@ systemctl reload caddy || systemctl restart caddy
 # ── 8. systemd service ─────────────────────────────────────
 echo "==> Installing systemd service"
 cp "$APP_DIR/telechizapp.service" /etc/systemd/system/telechizapp.service
-sed -i "s|/opt/telechizapp|$APP_DIR|g" /etc/systemd/system/telechizapp.service
 systemctl daemon-reload
 systemctl enable telechizapp
 
@@ -90,4 +97,7 @@ echo ""
 echo "  Then start the service:"
 echo "    sudo systemctl start telechizapp"
 echo "    sudo systemctl status telechizapp"
+echo ""
+echo "  For future updates: push to GitHub, then on the server:"
+echo "    cd $APP_DIR && sudo bash update.sh"
 echo "============================================================"

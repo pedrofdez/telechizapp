@@ -37,9 +37,11 @@ In development, the following test users are seeded automatically on first run (
 | Pedro   | 600000000 | Admin |
 | Alvaro  | 600000001 |       |
 | Bruno   | 600000002 |       |
-| Cant    | 600000003 |       |
+| Lucia   | 600000003 |       |
 | Juan    | 600000004 |       |
-| Sellers | 600000005 |       |
+| Sofia   | 600000005 |       |
+| Marta   | 600000006 |       |
+| Elena   | 600000007 |       |
 
 ### Hot reload (development)
 
@@ -65,20 +67,23 @@ All config via environment variables:
 
 ## Deployment
 
-Targets Ubuntu 22.04+ with a domain already pointing to the server.
+Targets Ubuntu 22.04+ with a domain already pointing to the server. Code is synced via GitHub — push from your machine, pull on the server.
+
+### First-time install
 
 ```bash
-# Copy project to server
-rsync -av --exclude node_modules --exclude dist --exclude data --exclude .git \
-  ./ root@YOUR_SERVER_IP:/tmp/telechizapp/
-
-# SSH in and run the deploy script
 ssh root@YOUR_SERVER_IP
-cd /tmp/telechizapp
+
+# Clone the repo into /opt/telechizapp
+apt-get update && apt-get install -y git
+git clone https://github.com/YOUR_USER/telechizapp.git /opt/telechizapp
+
+# Run the deploy script
+cd /opt/telechizapp
 sudo bash deploy.sh yourdomain.com
 ```
 
-The script installs Node 22, [Caddy](https://caddyserver.com) (auto-HTTPS), compiles the app, and configures a systemd service.
+The script installs Node 22, [Caddy](https://caddyserver.com) (auto-HTTPS), compiles the app in place, and configures a systemd service.
 
 Before starting the service, set your credentials:
 
@@ -90,8 +95,19 @@ sudo systemctl daemon-reload
 sudo systemctl start telechizapp
 ```
 
+### Updating
+
+Push to GitHub from your machine, then on the server:
+
+```bash
+cd /opt/telechizapp
+sudo bash update.sh
+```
+
+`update.sh` does `git pull`, rebuilds, and restarts the service.
+
 **Logs:** `sudo journalctl -u telechizapp -f`
-**Database:** `/opt/telechizapp/data/expenses.db` — back this file up regularly.
+**Database:** `/opt/telechizapp/data/expenses.db` — back this file up regularly. It is `.gitignore`d so updates won't touch it.
 
 ## Settlement algorithm
 

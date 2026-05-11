@@ -1,23 +1,17 @@
 #!/usr/bin/env bash
-# TELECHIZAPP — update script
-# Run on the server to push new code and restart the service
-# Usage: sudo bash update.sh
+# TELECHIZAPP — pull latest from GitHub, rebuild, restart
+# Usage: cd /opt/telechizapp && sudo bash update.sh
 set -euo pipefail
 
-SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="/opt/telechizapp"
+APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_USER="telechizapp"
 
-echo "==> Syncing code to $APP_DIR"
-rsync -a --delete \
-  --exclude 'node_modules' \
-  --exclude 'dist' \
-  --exclude 'data' \
-  --exclude '.git' \
-  "$SRC_DIR/" "$APP_DIR/"
+cd "$APP_DIR"
+
+echo "==> Pulling latest from origin"
+git -c safe.directory="$APP_DIR" pull --ff-only
 
 echo "==> Installing dependencies"
-cd "$APP_DIR"
 npm ci
 
 echo "==> Building"
