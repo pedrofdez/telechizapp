@@ -5,23 +5,43 @@
 {{if error}}<div class="alert alert--error">{{error}}</div>{{/if}}
 {{if success}}<div class="alert alert--success">{{success}}</div>{{/if}}
 
-<div class="card">
-  <form method="POST" action="/settings" class="form">
-    <div class="form-group">
-      <label class="form-label">{{t.settingsCurrentPin}}</label>
-      <input name="current_pin" type="password" class="form-input"
-        inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required />
-    </div>
-    <div class="form-group">
-      <label class="form-label">{{t.settingsNewPin}}</label>
-      <input name="new_pin" type="password" class="form-input"
-        inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required />
-    </div>
-    <div class="form-group">
-      <label class="form-label">{{t.settingsConfirmPin}}</label>
-      <input name="confirm_pin" type="password" class="form-input"
-        inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required />
-    </div>
-    <button type="submit" class="btn btn--primary">{{t.settingsSave}}</button>
-  </form>
-</div>
+<section class="admin-section">
+  <h2 class="section-title">{{t.settingsProfile}}</h2>
+  <div class="card">
+    <form method="POST" action="/settings/name" class="form">
+      <div class="form-group">
+        <label class="form-label">{{t.settingsName}}</label>
+        <input name="name" type="text" class="form-input" value="{{user.name}}"
+          maxlength="40" required />
+        <p class="form-hint">{{t.settingsNameHint}}</p>
+      </div>
+      <button type="submit" class="btn btn--primary">{{t.settingsSave}}</button>
+    </form>
+  </div>
+</section>
+
+{{if hasPin}}
+<section class="admin-section">
+  <h2 class="section-title">{{t.settingsPinTitle}}</h2>
+  <div class="card">
+    <form method="POST" action="/settings/pin" class="form">
+      <div class="form-group">
+        <label class="form-label">{{t.settingsCurrentPin}}</label>
+        <input name="current_pin" type="password" class="form-input"
+          inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">{{t.settingsNewPin}}</label>
+        <input name="new_pin" type="password" class="form-input"
+          inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">{{t.settingsConfirmPin}}</label>
+        <input name="confirm_pin" type="password" class="form-input"
+          inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required />
+      </div>
+      <button type="submit" class="btn btn--primary">{{t.settingsSave}}</button>
+    </form>
+  </div>
+</section>
+{{/if}}

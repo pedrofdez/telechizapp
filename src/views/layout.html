@@ -16,7 +16,7 @@
     <div class="nav-links">
       <span class="nav-user">{{user.name}}</span>
       {{if user.is_admin}}<a href="/admin" class="nav-link nav-link--admin">{{t.navAdmin}}</a>{{/if}}
-      {{if user.pin_hash}}<a href="/settings" class="nav-link">{{t.navSettings}}</a>{{/if}}
+      <a href="/settings" class="nav-link">{{t.navSettings}}</a>
       <a href="/logout" class="nav-link">{{t.navLogout}}</a>
     </div>
   </nav>

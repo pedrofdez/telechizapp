@@ -135,36 +135,49 @@ router.post('/login', (req, res) => {
   res.redirect(consumePendingInvite(req, res, user.id) ?? '/');
 });
 
-// ── Settings (PIN change) ─────────────────────────────────────────────────
-// Only meaningful for accounts that actually have a PIN.
+// ── Settings ──────────────────────────────────────────────────────────────
+// Name is editable by everyone. The PIN section only renders for accounts that
+// actually have one (break-glass admins), since Google accounts have no PIN.
 
-function requirePin(req: { user?: User }, res: Response, next: () => void): void {
-  if (!req.user?.pin_hash) { res.redirect('/'); return; }
-  next();
+const MAX_NAME_LENGTH = 40;
+
+function settingsPage(res: Response, user: User, error: string | null, success: string | null) {
+  return render('settings.html', {
+    ...res.locals, user, error, success, hasPin: Boolean(user.pin_hash),
+  });
 }
 
-router.get('/settings', requireLogin, requirePin, (req, res) => {
-  res.send(render('settings.html', { ...res.locals, error: null, success: null }));
+router.get('/settings', requireLogin, (req, res) => {
+  res.send(settingsPage(res, req.user as User, null, null));
 });
 
-router.post('/settings', requireLogin, requirePin, (req, res) => {
+router.post('/settings/name', requireLogin, (req, res) => {
+  const { t } = res.locals;
+  const user = req.user as User;
+  const name = (req.body?.name as string ?? '').trim().slice(0, MAX_NAME_LENGTH);
+
+  if (!name) { res.send(settingsPage(res, user, t.settingsErrorName, null)); return; }
+
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, user.id);
+  res.send(settingsPage(res, { ...user, name }, null, t.settingsNameSuccess));
+});
+
+router.post('/settings/pin', requireLogin, (req, res) => {
   const { t } = res.locals;
   const user = req.user as User;
   const current = (req.body?.current_pin as string ?? '').trim();
   const newPin  = (req.body?.new_pin     as string ?? '').trim();
   const confirm = (req.body?.confirm_pin as string ?? '').trim();
 
-  const renderErr = (error: string) =>
-    render('settings.html', { ...res.locals, error, success: null });
+  const fail = (error: string) => res.send(settingsPage(res, user, error, null));
 
-  if (!/^\d{4,6}$/.test(newPin)) { res.send(renderErr(t.settingsErrorFormat)); return; }
-  if (newPin !== confirm)         { res.send(renderErr(t.settingsErrorMatch));  return; }
-
-  const fresh = db.prepare('SELECT pin_hash FROM users WHERE id = ?').get(user.id) as { pin_hash: string };
-  if (!verifyPin(current, fresh.pin_hash)) { res.send(renderErr(t.settingsErrorCurrent)); return; }
+  if (!user.pin_hash)             { res.redirect('/settings'); return; }
+  if (!/^\d{4,6}$/.test(newPin))  { fail(t.settingsErrorFormat); return; }
+  if (newPin !== confirm)         { fail(t.settingsErrorMatch);  return; }
+  if (!verifyPin(current, user.pin_hash)) { fail(t.settingsErrorCurrent); return; }
 
   db.prepare('UPDATE users SET pin_hash = ? WHERE id = ?').run(hashPin(newPin), user.id);
-  res.send(render('settings.html', { ...res.locals, error: null, success: t.settingsSuccess }));
+  res.send(settingsPage(res, user, null, t.settingsSuccess));
 });
 
 router.get('/logout', (req, res) => {

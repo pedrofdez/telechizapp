@@ -53,6 +53,9 @@ export interface Translations {
   tripInviteExpires: string;
   tripInviteNone: string;
   tripInviteUses: string;
+  tripAdminBadge: string;
+  tripMakeAdmin: string;
+  tripRemoveAdmin: string;
   // invite landing
   inviteTitle: string;
   inviteSubtitle: string;
@@ -135,6 +138,12 @@ export interface Translations {
   // settings
   navSettings: string;
   settingsTitle: string;
+  settingsProfile: string;
+  settingsName: string;
+  settingsNameHint: string;
+  settingsNameSuccess: string;
+  settingsErrorName: string;
+  settingsPinTitle: string;
   settingsCurrentPin: string;
   settingsNewPin: string;
   settingsConfirmPin: string;
@@ -195,6 +204,9 @@ const en: Translations = {
   tripInviteExpires: 'Expires',
   tripInviteNone: 'No active invite link.',
   tripInviteUses: 'joined',
+  tripAdminBadge: 'Trip admin',
+  tripMakeAdmin: 'Make trip admin',
+  tripRemoveAdmin: 'Remove trip admin',
   inviteTitle: 'You have been invited',
   inviteSubtitle: 'Join this trip on Telechizapp:',
   inviteJoinHint: 'Sign in and you will be added to the trip automatically.',
@@ -272,6 +284,12 @@ const en: Translations = {
   adminAccessFail: 'Failed',
   navSettings: 'Settings',
   settingsTitle: 'Change PIN',
+  settingsProfile: 'Profile',
+  settingsName: 'Your name',
+  settingsNameHint: 'This is how you appear in trips, expenses and balances.',
+  settingsNameSuccess: 'Name updated.',
+  settingsErrorName: 'Name cannot be empty.',
+  settingsPinTitle: 'Change PIN',
   settingsCurrentPin: 'Current PIN',
   settingsNewPin: 'New PIN',
   settingsConfirmPin: 'Confirm new PIN',
@@ -331,6 +349,9 @@ const es: Translations = {
   tripInviteExpires: 'Caduca',
   tripInviteNone: 'No hay ningún enlace activo.',
   tripInviteUses: 'se han unido',
+  tripAdminBadge: 'Admin del viaje',
+  tripMakeAdmin: 'Hacer admin',
+  tripRemoveAdmin: 'Quitar admin',
   inviteTitle: 'Te han invitado',
   inviteSubtitle: 'Únete a este viaje en Telechizapp:',
   inviteJoinHint: 'Inicia sesión y te añadiremos al viaje automáticamente.',
@@ -408,6 +429,12 @@ const es: Translations = {
   adminAccessFail: 'Fallido',
   navSettings: 'Ajustes',
   settingsTitle: 'Cambiar PIN',
+  settingsProfile: 'Perfil',
+  settingsName: 'Tu nombre',
+  settingsNameHint: 'Así apareces en los viajes, gastos y balances.',
+  settingsNameSuccess: 'Nombre actualizado.',
+  settingsErrorName: 'El nombre no puede estar vacío.',
+  settingsPinTitle: 'Cambiar PIN',
   settingsCurrentPin: 'PIN actual',
   settingsNewPin: 'Nuevo PIN',
   settingsConfirmPin: 'Confirmar nuevo PIN',

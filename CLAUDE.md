@@ -70,6 +70,10 @@ CSRF is handled by a `oauth_state` cookie: `/auth/google` issues a random state 
 
 `db.ts:upsertGoogleUser` resolves a profile to a row by **`google_sub` first, then `email`**, and only creates a new row if neither matches. The email fallback is what lets a pre-seeded row (notably the break-glass admin) keep its id and `is_admin` flag when its owner signs in with Google for the first time — the row's admin-set `name` wins over Google's. Because expenses, splits and trip memberships all reference `users.id`, that matching order is what preserves history; don't reorder it.
 
+**Display names are the user's, not Google's.** `google.ts:firstName` takes the `given_name` claim, falling back to the first word of `name`, then the email local part — the app labels friends in lists, so it wants "Pedro", not a full legal name. Critically, `upsertGoogleUser` sets `name` **only when creating the row**: the `google_sub` branch refreshes `email` and `avatar_url` but deliberately leaves `name` alone, so a name the user chose in `/settings` isn't clobbered the next time they sign in. If you ever add a name refresh there, you silently undo every user's rename.
+
+`/settings` has two independent forms: `POST /settings/name` (everyone) and `POST /settings/pin` (only rendered, and only accepted, when the account has a `pin_hash`). The navbar link is shown to all logged-in users.
+
 **Break-glass PIN login is still there** (`POST /login`, bcryptjs, `hashPin`/`verifyPin`) but in production it is **admin-only** — a non-admin with a valid PIN is refused. In dev (`NODE_ENV !== 'production'`) any seeded fixture user may use it, which is how you log in locally without Google. `/settings` (PIN change) is gated on the user actually having a `pin_hash`, and the navbar link is hidden otherwise.
 
 Admin seeding runs only in `NODE_ENV=production` from `ADMIN_PHONE`, `ADMIN_NAME`, `ADMIN_PIN` and `ADMIN_EMAIL`; otherwise a fixed dev fixture of 8 users (PIN `0000`) is seeded. Set `ADMIN_EMAIL` or your Google sign-in will create a second, ordinary account instead of linking to the admin row.
@@ -95,17 +99,25 @@ For sort stability, accommodation expenses set `expense_date = today` at creatio
 ### Routes
 
 Four routers all mounted at `/`:
-- `routes/auth.ts` — `/login`, `/auth/google`, `/auth/google/callback`, `/logout`, `/settings` (change PIN)
-- `routes/trips.ts` — `/`, `/trip/new`, `/trip/:id`, `/trip/:id/members/add`
+- `routes/auth.ts` — `/login`, `/auth/google`, `/auth/google/callback`, `/logout`, `/settings`, `/settings/name`, `/settings/pin`
+- `routes/trips.ts` — `/`, `/trip/new`, `/trip/:id`, `/trip/:id/members/add`, `/trip/:id/members/:uid/admin`
 - `routes/expenses.ts` — `/trip/:id/add`, `/expense/:id/delete`
 - `routes/admin.ts` — `/admin` and `/admin/user/*`, `/admin/trip/*`, `/admin/expense/*`
 - `routes/invites.ts` — `/invite/:token`, `/trip/:id/invite`, `/invite/:token/revoke`
 
 Access control: trip membership is required to view a trip or add an expense unless the user is admin.
 
-**Editing and deleting an expense both use the single predicate `expenses.ts:canModifyExpense`** — `paid_by === user.id || created_by === user.id || is_admin`. `paid_by` is who *paid*; `created_by` is who *entered the row*, and they differ whenever you record an expense someone else paid for. Use the helper rather than open-coding the check: it is applied in four places (`GET`/`POST /expense/:id/edit`, `GET /expense/:id/delete`, and the `canEdit`/`canDelete` flags in `trips.ts`), and they must not drift apart. `created_by` is set on insert only and deliberately **not** reassigned when someone else edits the row. It is nullable for rows predating the column, which `initDb` backfills to `paid_by` (granting no new rights, since the payer could already edit).
+**Editing and deleting an expense both use the single predicate `expenses.ts:canModifyExpense`** — `paid_by === user.id || created_by === user.id || tripAdmin || is_admin`. The `tripAdmin` argument is passed in rather than looked up inside, so `trips.ts` can resolve it once per request instead of once per expense; it defaults to `false`, so forgetting it fails closed. `paid_by` is who *paid*; `created_by` is who *entered the row*, and they differ whenever you record an expense someone else paid for. Use the helper rather than open-coding the check: it is applied in four places (`GET`/`POST /expense/:id/edit`, `GET /expense/:id/delete`, and the `canEdit`/`canDelete` flags in `trips.ts`), and they must not drift apart. `created_by` is set on insert only and deliberately **not** reassigned when someone else edits the row. It is nullable for rows predating the column, which `initDb` backfills to `paid_by` (granting no new rights, since the payer could already edit).
 
-**Adding members after creation is admin-only** (`POST /trip/:id/members/add`, `requireAdmin`). `GET /trip/:id` precomputes `canManageMembers` and `nonMembers` (users not already on the trip) — the template can't compute either. The insert is `INSERT OR IGNORE ... SELECT ?, id FROM users WHERE id = ?`, so unknown user ids are dropped by the SELECT and existing members are absorbed by `OR IGNORE`, making double submits and hand-crafted ids harmless. Joining late doesn't disturb the money: `getBalances` derives its rows from `trip_members`, so a new member starts at 0/0/0 and only enters the settlement plan once they appear in an `expense_splits` row. There is deliberately no remove-member path — deleting a member who already has splits would silently unbalance the trip.
+### Two levels of admin
+
+`users.is_admin` is **global** (the `/admin` panel, deleting trips, managing users). `trip_members.is_trip_admin` is **per trip** and unrelated. A trip admin may edit/delete any expense in that trip, add members, and create/revoke its invite links — nothing more. They cannot delete the trip, touch another trip, reach `/admin`, or **appoint other trip admins**: assignment (`POST /trip/:id/members/:uid/admin`) is `requireAdmin`, so the set of people with power over a trip can only be widened by a global admin. A trip may have any number of trip admins.
+
+`auth.ts:isTripAdmin(userId, tripId)` and `auth.ts:canManageTrip(user, tripId)` are the two entry points — `canManageTrip` is global-admin-OR-trip-admin and gates member-add and both invite routes. Those three routes were previously `requireAdmin` and now use `requireLogin` plus an explicit `canManageTrip` check, which also changes their rejection from a `/login` redirect to a 403.
+
+**The trip creator is auto-promoted** in `POST /trip/new`. The migration backfills `is_trip_admin = 1` for each trip's `created_by`, and runs **inside the `try` that adds the column**, so it happens exactly once — otherwise a global admin un-assigning a creator would be silently undone on the next restart.
+
+**Adding members to an existing trip requires `canManageTrip`** (`POST /trip/:id/members/add`). `GET /trip/:id` precomputes `canManageMembers` and `nonMembers` (users not already on the trip) — the template can't compute either. The insert is `INSERT OR IGNORE ... SELECT ?, id FROM users WHERE id = ?`, so unknown user ids are dropped by the SELECT and existing members are absorbed by `OR IGNORE`, making double submits and hand-crafted ids harmless. Joining late doesn't disturb the money: `getBalances` derives its rows from `trip_members`, so a new member starts at 0/0/0 and only enters the settlement plan once they appear in an `expense_splits` row. There is deliberately no remove-member path — deleting a member who already has splits would silently unbalance the trip.
 
 ### Trip invite links
 

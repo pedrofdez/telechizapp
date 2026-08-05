@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireLogin, requireAdmin } from '../auth';
+import { requireLogin, requireAdmin, isTripAdmin, canManageTrip } from '../auth';
 import { db } from '../db';
 import { render } from '../template';
 import { getBalances, calculateSettlements } from '../services/settlements';
@@ -54,8 +54,11 @@ router.post('/trip/new', requireLogin, (req, res) => {
   const result = db.prepare('INSERT INTO trips (name, created_by) VALUES (?, ?)').run(name, user.id);
   const tripId = result.lastInsertRowid as number;
 
-  const insertMember = db.prepare('INSERT INTO trip_members (trip_id, user_id) VALUES (?, ?)');
-  for (const uid of members) insertMember.run(tripId, uid);
+  // The creator runs their own trip by default; more can be assigned later.
+  const insertMember = db.prepare(
+    'INSERT INTO trip_members (trip_id, user_id, is_trip_admin) VALUES (?, ?, ?)'
+  );
+  for (const uid of members) insertMember.run(tripId, uid, uid === user.id ? 1 : 0);
 
   res.redirect(`/trip/${tripId}`);
 });
@@ -73,10 +76,10 @@ router.get('/trip/:id', requireLogin, (req, res) => {
   if (!membership && !user.is_admin) { res.status(403).send('Access denied'); return; }
 
   const members = db.prepare(`
-    SELECT u.id, u.name FROM trip_members tm
+    SELECT u.id, u.name, tm.is_trip_admin FROM trip_members tm
     JOIN users u ON u.id = tm.user_id
     WHERE tm.trip_id = ? ORDER BY u.name
-  `).all(tripId) as { id: number; name: string }[];
+  `).all(tripId) as { id: number; name: string; is_trip_admin: number }[];
 
   const expenses = db.prepare(`
     SELECT e.id, e.description, e.amount, e.expense_date, e.paid_by, e.created_by,
@@ -110,6 +113,9 @@ router.get('/trip/:id', requireLogin, (req, res) => {
     splitsByExpense.get(r.expense_id)!.push({ name: r.name, share_amount: r.share_amount });
   }
 
+  // Resolved once here rather than per expense, and before the map below reads it.
+  const tripAdmin = isTripAdmin(user.id, tripId);
+
   const expensesAnnotated = expenses.map(e => {
     const isAccommodation = e.type === 'accommodation';
     const nightsCount = isAccommodation && e.from_date && e.to_date
@@ -119,8 +125,8 @@ router.get('/trip/:id', requireLogin, (req, res) => {
       isAccommodation,
       nightsCount,
       splits: splitsByExpense.get(e.id) ?? [],
-      canDelete: canModifyExpense(user, e),
-      canEdit:   canModifyExpense(user, e),
+      canDelete: canModifyExpense(user, e, tripAdmin),
+      canEdit:   canModifyExpense(user, e, tripAdmin),
     };
   });
 
@@ -131,8 +137,14 @@ router.get('/trip/:id', requireLogin, (req, res) => {
   }));
   const settlements = calculateSettlements(tripId);
 
-  // Only admins may add members after creation, so only they need the candidate list.
-  const canManageMembers = Boolean(user.is_admin);
+  // Trip admins manage the trip; only full admins may appoint other trip admins.
+  const canManageMembers = Boolean(user.is_admin) || tripAdmin;
+  const canAssignTripAdmins = Boolean(user.is_admin);
+  const memberRows = members.map(m => ({
+    ...m,
+    isTripAdmin: Boolean(m.is_trip_admin),
+    isSelf: m.id === user.id,
+  }));
   const nonMembers = canManageMembers
     ? db.prepare(`
         SELECT id, name FROM users
@@ -145,9 +157,9 @@ router.get('/trip/:id', requireLogin, (req, res) => {
 
   res.send(render('trip-detail.html', {
     ...res.locals,
-    user, trip, members, memberCount: members.length,
+    user, trip, members: memberRows, memberCount: members.length,
     expenses: expensesAnnotated, balances, settlements,
-    canManageMembers, nonMembers, invites,
+    canManageMembers, canAssignTripAdmins, nonMembers, invites,
   }));
 });
 
@@ -158,11 +170,13 @@ router.get('/trip/:id', requireLogin, (req, res) => {
  * trip_members, so a new member starts at 0/0/0 and only appears in the
  * settlement plan once they're included in an expense split.
  */
-router.post('/trip/:id/members/add', requireAdmin, (req, res) => {
+router.post('/trip/:id/members/add', requireLogin, (req, res) => {
+  const user = req.user as User;
   const tripId = Number(req.params.id);
 
   const trip = db.prepare('SELECT id FROM trips WHERE id = ?').get(tripId) as { id: number } | undefined;
   if (!trip) { res.status(404).send('Trip not found'); return; }
+  if (!canManageTrip(user, tripId)) { res.status(403).send('Access denied'); return; }
 
   // Checkbox arrays arrive as an array or a bare single value.
   const raw = req.body?.members;
@@ -178,6 +192,27 @@ router.post('/trip/:id/members/add', requireAdmin, (req, res) => {
   for (const uid of ids) {
     if (Number.isInteger(uid)) add.run(tripId, uid);
   }
+
+  res.redirect(`/trip/${tripId}`);
+});
+
+/**
+ * Grants or revokes trip-admin on an existing member. Global admins only —
+ * trip admins can run their trip but can't appoint peers, so the set of people
+ * with power over a trip can only be widened by a full admin.
+ */
+router.post('/trip/:id/members/:uid/admin', requireAdmin, (req, res) => {
+  const tripId = Number(req.params.id);
+  const uid    = Number(req.params.uid);
+  const grant  = req.body?.grant === '1' ? 1 : 0;
+
+  if (!Number.isInteger(tripId) || !Number.isInteger(uid)) {
+    res.status(400).send('Bad request'); return;
+  }
+
+  // No-op if the target isn't on this trip, so a hand-crafted id does nothing.
+  db.prepare('UPDATE trip_members SET is_trip_admin = ? WHERE trip_id = ? AND user_id = ?')
+    .run(grant, tripId, uid);
 
   res.redirect(`/trip/${tripId}`);
 });

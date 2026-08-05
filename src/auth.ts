@@ -88,6 +88,23 @@ export function requireLogin(req: Request, res: Response, next: NextFunction): v
   next();
 }
 
+/** Is this user flagged as an admin of that specific trip? */
+export function isTripAdmin(userId: number, tripId: number): boolean {
+  const row = db.prepare(
+    'SELECT is_trip_admin FROM trip_members WHERE trip_id = ? AND user_id = ?'
+  ).get(tripId, userId) as { is_trip_admin: number } | undefined;
+  return Boolean(row?.is_trip_admin);
+}
+
+/**
+ * May this user manage the trip — its members, its invite links, and every
+ * expense in it? True for global admins and for admins of that trip.
+ * Assigning trip admins is a stricter action and stays global-admin only.
+ */
+export function canManageTrip(user: User, tripId: number): boolean {
+  return Boolean(user.is_admin) || isTripAdmin(user.id, tripId);
+}
+
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   requireLogin(req, res, () => {
     if (!req.user?.is_admin) {

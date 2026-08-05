@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { requireLogin } from '../auth';
+import { requireLogin, isTripAdmin } from '../auth';
 import { db } from '../db';
 import { render } from '../template';
 import { listNights, computeNightShares } from '../services/accommodation';
@@ -40,14 +40,21 @@ interface ExpenseDraft {
 
 /**
  * Who may edit or delete an expense: whoever paid for it, whoever entered it,
- * or an admin. `created_by` is NULL only on rows predating that column, which
- * initDb backfills to paid_by.
+ * an admin of its trip, or a global admin. `created_by` is NULL only on rows
+ * predating that column, which initDb backfills to paid_by.
+ *
+ * `tripAdmin` is passed in rather than looked up so the trip page can resolve
+ * it once instead of once per expense.
  */
 export function canModifyExpense(
   user: User,
   row: { paid_by: number; created_by: number | null },
+  tripAdmin = false,
 ): boolean {
-  return row.paid_by === user.id || row.created_by === user.id || Boolean(user.is_admin);
+  return row.paid_by === user.id
+    || row.created_by === user.id
+    || tripAdmin
+    || Boolean(user.is_admin);
 }
 
 function getMembers(tripId: number, userId: number, isAdmin: boolean): Member[] | null {
@@ -362,7 +369,9 @@ router.get('/expense/:id/edit', requireLogin, (req, res) => {
   const expenseId = Number(req.params.id);
   const loaded = loadDraft(expenseId);
   if (!loaded) { res.status(404).send('Not found'); return; }
-  if (!canModifyExpense(user, loaded)) { res.status(403).send('Access denied'); return; }
+  if (!canModifyExpense(user, loaded, isTripAdmin(user.id, loaded.tripId))) {
+    res.status(403).send('Access denied'); return;
+  }
 
   const members = getMembers(loaded.tripId, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
@@ -378,7 +387,9 @@ router.post('/expense/:id/edit', requireLogin, (req, res) => {
   const orig = db.prepare('SELECT trip_id, paid_by, created_by FROM expenses WHERE id = ?').get(expenseId) as
     { trip_id: number; paid_by: number; created_by: number | null } | undefined;
   if (!orig) { res.status(404).send('Not found'); return; }
-  if (!canModifyExpense(user, orig)) { res.status(403).send('Access denied'); return; }
+  if (!canModifyExpense(user, orig, isTripAdmin(user.id, orig.trip_id))) {
+    res.status(403).send('Access denied'); return;
+  }
 
   const members = getMembers(orig.trip_id, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
@@ -400,7 +411,9 @@ router.get('/expense/:id/delete', requireLogin, (req, res) => {
     id: number; trip_id: number; paid_by: number; created_by: number | null;
   } | undefined;
   if (!expense) { res.status(404).send('Not found'); return; }
-  if (!canModifyExpense(user, expense)) { res.status(403).send('Access denied'); return; }
+  if (!canModifyExpense(user, expense, isTripAdmin(user.id, expense.trip_id))) {
+    res.status(403).send('Access denied'); return;
+  }
 
   db.prepare('DELETE FROM expenses WHERE id = ?').run(expenseId);
   res.redirect(`/trip/${expense.trip_id}`);

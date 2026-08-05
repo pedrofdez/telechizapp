@@ -93,7 +93,23 @@ export async function exchangeCode(code: string): Promise<GoogleProfile> {
     sub,
     email: email.toLowerCase(),
     emailVerified: claims.email_verified === true,
-    name: typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : email.split('@')[0],
+    name: firstName(claims, email),
     picture: typeof claims.picture === 'string' ? claims.picture : null,
   };
+}
+
+/**
+ * Google reports a full legal-ish name; the app only wants something to label a
+ * person in a list of friends. Prefer the `given_name` claim, fall back to the
+ * first word of `name`, then the email local part. Users can rename themselves
+ * afterwards in /settings, and that choice is never overwritten by a later login.
+ */
+function firstName(claims: Record<string, unknown>, email: string): string {
+  const given = typeof claims.given_name === 'string' ? claims.given_name.trim() : '';
+  if (given) return given;
+
+  const full = typeof claims.name === 'string' ? claims.name.trim() : '';
+  if (full) return full.split(/\s+/)[0];
+
+  return email.split('@')[0];
 }

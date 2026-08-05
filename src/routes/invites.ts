@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAdmin, currentUser } from '../auth';
+import { requireLogin, currentUser, canManageTrip } from '../auth';
 import { db } from '../db';
 import { render } from '../template';
 import * as google from '../services/google';
@@ -47,25 +47,30 @@ router.get('/invite/:token', (req, res) => {
   }));
 });
 
-router.post('/trip/:id/invite', requireAdmin, (req, res) => {
+router.post('/trip/:id/invite', requireLogin, (req, res) => {
   const user = req.user as User;
   const tripId = Number(req.params.id);
 
   const trip = db.prepare('SELECT id FROM trips WHERE id = ?').get(tripId) as { id: number } | undefined;
   if (!trip) { res.status(404).send('Trip not found'); return; }
+  if (!canManageTrip(user, tripId)) { res.status(403).send('Access denied'); return; }
 
   createInvite(tripId, user.id);
   res.redirect(`/trip/${tripId}`);
 });
 
-router.post('/invite/:token/revoke', requireAdmin, (req, res) => {
+router.post('/invite/:token/revoke', requireLogin, (req, res) => {
+  const user = req.user as User;
   const token = req.params.token;
-  // Look the trip up before revoking so we know where to send the admin back to.
+  // Look the trip up before revoking, both to authorize against it and to know
+  // where to send the admin back to.
   const row = db.prepare('SELECT trip_id FROM trip_invites WHERE token = ?').get(token) as
     { trip_id: number } | undefined;
+  if (!row) { res.redirect('/'); return; }
+  if (!canManageTrip(user, row.trip_id)) { res.status(403).send('Access denied'); return; }
 
   revokeInvite(token);
-  res.redirect(row ? `/trip/${row.trip_id}` : '/');
+  res.redirect(`/trip/${row.trip_id}`);
 });
 
 export default router;

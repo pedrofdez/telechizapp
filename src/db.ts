@@ -43,6 +43,9 @@ export function initDb(): void {
     CREATE TABLE IF NOT EXISTS trip_members (
       trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      -- Per-trip admin: may edit/delete any expense in this trip and manage its
+      -- members and invites. Unrelated to users.is_admin, which is global.
+      is_trip_admin INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (trip_id, user_id)
     );
 
@@ -124,6 +127,16 @@ export function initDb(): void {
   // new rights — paid_by could already edit — it just keeps the column uniform.
   db.exec('UPDATE expenses SET created_by = paid_by WHERE created_by IS NULL');
 
+  // Runs only on the boot that first adds the column, so a full admin
+  // un-assigning a creator later isn't silently undone on the next restart.
+  try {
+    db.exec('ALTER TABLE trip_members ADD COLUMN is_trip_admin INTEGER NOT NULL DEFAULT 0');
+    db.exec(`
+      UPDATE trip_members SET is_trip_admin = 1
+      WHERE user_id = (SELECT created_by FROM trips WHERE trips.id = trip_members.trip_id)
+    `);
+  } catch { /* column already present — leave existing assignments alone */ }
+
   assertUsersSchemaIsGoogleReady();
 
   if (process.env.NODE_ENV === 'production') seedAdmin();
@@ -175,8 +188,11 @@ export function upsertGoogleUser(p: {
 
   const bySub = db.prepare('SELECT * FROM users WHERE google_sub = ?').get(p.sub) as User | undefined;
   if (bySub) {
-    db.prepare('UPDATE users SET name = ?, email = ?, avatar_url = ? WHERE id = ?')
-      .run(p.name, p.email, p.picture, bySub.id);
+    // `name` is deliberately not refreshed from Google: it is set once at signup
+    // and owned by the user thereafter (/settings), so a later login must not
+    // overwrite what they chose.
+    db.prepare('UPDATE users SET email = ?, avatar_url = ? WHERE id = ?')
+      .run(p.email, p.picture, bySub.id);
     return reload(bySub.id);
   }
 

@@ -56,9 +56,31 @@
     <div class="card">
       <div class="form-group">
         <span class="form-label">{{t.tripCurrentMembers}}</span>
-        <div class="member-chips">
-          {{each members as m}}<span class="share-chip">{{m.name}}</span>{{/each}}
+        {{if canAssignTripAdmins}}
+        <div class="member-admin-list">
+          {{each members as m}}
+          <div class="member-admin-row">
+            <span class="member-admin-name">{{m.name}}</span>
+            {{if m.isTripAdmin}}<span class="badge badge--admin">{{t.tripAdminBadge}}</span>{{/if}}
+            <form method="POST" action="/trip/{{trip.id}}/members/{{m.id}}/admin" class="inline-form">
+              {{if m.isTripAdmin}}
+              <input type="hidden" name="grant" value="0" />
+              <button type="submit" class="btn btn--ghost btn--tiny">{{t.tripRemoveAdmin}}</button>
+              {{else}}
+              <input type="hidden" name="grant" value="1" />
+              <button type="submit" class="btn btn--ghost btn--tiny">{{t.tripMakeAdmin}}</button>
+              {{/if}}
+            </form>
+          </div>
+          {{/each}}
         </div>
+        {{else}}
+        <div class="member-chips">
+          {{each members as m}}
+          <span class="share-chip">{{m.name}}{{if m.isTripAdmin}} ★{{/if}}</span>
+          {{/each}}
+        </div>
+        {{/if}}
       </div>
       <div class="form-group invite-block">
         <span class="form-label">{{t.tripInviteLink}}</span>
