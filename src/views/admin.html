@@ -18,6 +18,10 @@
         <input name="name" type="text" class="form-input" placeholder="Full name" required />
       </div>
       <div class="form-group">
+        <label class="form-label">{{t.adminEmail}}</label>
+        <input name="email" type="email" class="form-input" placeholder="name@gmail.com" />
+      </div>
+      <div class="form-group">
         <label class="form-label">{{t.adminPin}}</label>
         <input name="pin" type="text" class="form-input" placeholder="4–6" pattern="[0-9]{4,6}" inputmode="numeric" required />
       </div>
@@ -33,6 +37,7 @@
       <thead>
         <tr>
           <th>{{t.adminName}}</th>
+          <th>{{t.adminEmail}}</th>
           <th>{{t.adminPhone}}</th>
           <th>{{t.adminRole}}</th>
           <th>{{t.adminActions}}</th>
@@ -42,14 +47,16 @@
         {{each users as u}}
         <tr>
           <td>{{u.name}}</td>
+          <td class="mono">{{u.email}}</td>
           <td class="mono">{{u.phone}}</td>
           <td>{{if u.is_admin}}<span class="badge badge--admin">{{t.adminRoleAdmin}}</span>{{else}}<span class="badge">{{t.adminRoleUser}}</span>{{/if}}</td>
           <td class="actions-cell">
             <details class="inline-details">
               <summary class="btn btn--ghost btn--tiny">{{t.adminEdit}}</summary>
               <form method="POST" action="/admin/user/{{u.id}}/edit" class="inline-form">
-                <input name="name"  type="text" class="form-input form-input--sm" value="{{u.name}}" />
-                <input name="phone" type="tel"  class="form-input form-input--sm" value="{{u.phone}}" />
+                <input name="name"  type="text"  class="form-input form-input--sm" value="{{u.name}}" />
+                <input name="email" type="email" class="form-input form-input--sm" value="{{u.email}}" placeholder="{{t.adminEmail}}" />
+                <input name="phone" type="tel"   class="form-input form-input--sm" value="{{u.phone}}" />
                 <input name="pin"   type="text" class="form-input form-input--sm" placeholder="{{t.adminNewPin}}" inputmode="numeric" pattern="[0-9]{4,6}" />
                 <button type="submit" class="btn btn--primary btn--tiny">{{t.adminSave}}</button>
               </form>
@@ -119,7 +126,7 @@
       <tbody>
         {{each accessLog as entry}}
         <tr>
-          <td>{{if entry.user_name}}{{entry.user_name}}{{else}}{{entry.phone}}{{/if}}</td>
+          <td>{{if entry.user_name}}{{entry.user_name}}{{else}}{{entry.identifier}}{{/if}}</td>
           <td class="mono">{{entry.ip}}</td>
           <td class="mono">{{entry.created_at}}</td>
           <td>{{if entry.success}}<span class="badge badge--admin">{{t.adminAccessOk}}</span>{{else}}<span class="badge badge--fail">{{t.adminAccessFail}}</span>{{/if}}</td>

@@ -49,6 +49,66 @@
   </section>
 </div>
 
+{{if canManageMembers}}
+<section class="members-section">
+  <details class="members-manage">
+    <summary class="members-manage__summary">{{t.tripManageMembers}}</summary>
+    <div class="card">
+      <div class="form-group">
+        <span class="form-label">{{t.tripCurrentMembers}}</span>
+        <div class="member-chips">
+          {{each members as m}}<span class="share-chip">{{m.name}}</span>{{/each}}
+        </div>
+      </div>
+      <div class="form-group invite-block">
+        <span class="form-label">{{t.tripInviteLink}}</span>
+        {{if invites}}
+        {{each invites as inv}}
+        <div class="invite-row">
+          <input class="form-input form-input--sm invite-url" value="{{inv.url}}" readonly
+            onclick="this.select()" />
+          <button type="button" class="btn btn--ghost btn--tiny"
+            data-copied="{{t.tripInviteCopied}}"
+            onclick="var b=this,i=b.previousElementSibling,o=b.textContent;navigator.clipboard.writeText(i.value).then(function(){b.textContent=b.dataset.copied;setTimeout(function(){b.textContent=o},1500)})">{{t.tripInviteCopy}}</button>
+          <form method="POST" action="/invite/{{inv.token}}/revoke" style="display:inline"
+            onsubmit="return confirm('{{t.tripInviteRevoke}}?')">
+            <button type="submit" class="btn btn--danger btn--tiny">{{t.tripInviteRevoke}}</button>
+          </form>
+        </div>
+        <p class="form-hint">{{t.tripInviteExpires}} {{inv.expires_at}} · {{inv.uses}} {{t.tripInviteUses}}</p>
+        {{/each}}
+        {{else}}
+        <p class="no-data">{{t.tripInviteNone}}</p>
+        {{/if}}
+        <form method="POST" action="/trip/{{trip.id}}/invite" style="margin-top:0.5rem">
+          <button type="submit" class="btn btn--ghost btn--tiny">{{t.tripInviteCreate}}</button>
+        </form>
+        <p class="form-hint">{{t.tripInviteHint}}</p>
+      </div>
+
+      {{if nonMembers}}
+      <form method="POST" action="/trip/{{trip.id}}/members/add" class="form">
+        <div class="form-group">
+          <span class="form-label">{{t.tripAddMembers}}</span>
+          <div class="checkbox-grid">
+            {{each nonMembers as u}}
+            <label class="checkbox-item">
+              <input type="checkbox" name="members" value="{{u.id}}" />
+              <span class="checkbox-item__name">{{u.name}}</span>
+            </label>
+            {{/each}}
+          </div>
+        </div>
+        <button type="submit" class="btn btn--primary">{{t.tripAddMembersSubmit}}</button>
+      </form>
+      {{else}}
+      <p class="no-data">{{t.tripNoUsersToAdd}}</p>
+      {{/if}}
+    </div>
+  </details>
+</section>
+{{/if}}
+
 <section class="expenses-section">
   <h2 class="section-title">{{t.tripExpenses}}</h2>
   {{if expenses}}

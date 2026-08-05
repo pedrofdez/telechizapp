@@ -11,9 +11,14 @@ export interface SessionData {
 
 export interface User {
   id: number;
-  phone: string;
   name: string;
-  pin_hash: string;
+  /** Google's stable subject id. NULL until the account is linked to Google. */
+  google_sub: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  /** Break-glass PIN login only — NULL for accounts created via Google. */
+  phone: string | null;
+  pin_hash: string | null;
   is_admin: number;
   created_at: string;
 }
@@ -59,15 +64,24 @@ export function verifyPin(pin: string, hash: string): boolean {
   return bcrypt.compareSync(pin, hash);
 }
 
-export function requireLogin(req: Request, res: Response, next: NextFunction): void {
+/**
+ * Resolves the logged-in user without redirecting, for pages that are public
+ * but behave differently when someone is already signed in (the invite page).
+ */
+export function currentUser(req: Request): User | undefined {
   const sid = req.cookies?.session as string | undefined;
-  if (!sid) { res.redirect('/login'); return; }
+  if (!sid) return undefined;
 
   const session = getSession(sid);
-  if (!session) { res.redirect('/login'); return; }
+  if (!session) return undefined;
 
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(session.userId) as User | undefined;
-  if (!user) { res.redirect('/login'); return; }
+  return db.prepare('SELECT * FROM users WHERE id = ?').get(session.userId) as User | undefined;
+}
+
+export function requireLogin(req: Request, res: Response, next: NextFunction): void {
+  const sid = req.cookies?.session as string | undefined;
+  const user = currentUser(req);
+  if (!sid || !user) { res.redirect('/login'); return; }
 
   req.user = user;
   req.sessionId = sid;

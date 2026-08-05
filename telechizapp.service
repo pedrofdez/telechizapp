@@ -11,10 +11,23 @@ WorkingDirectory=/opt/telechizapp
 Environment=NODE_ENV=production
 Environment=PORT=8000
 Environment=DB_PATH=/opt/telechizapp/data/expenses.db
+Environment=SECRET_KEY=change-me-to-a-random-string
+
+# Google sign-in — the primary login. Create an OAuth 2.0 Client ID (type: Web
+# application) at https://console.cloud.google.com/apis/credentials and add
+#   https://YOURDOMAIN/auth/google/callback
+# as an Authorized redirect URI. BASE_URL must match that origin exactly.
+Environment=BASE_URL=https://yourdomain.com
+Environment=GOOGLE_CLIENT_ID=change-me.apps.googleusercontent.com
+Environment=GOOGLE_CLIENT_SECRET=change-me
+
+# Break-glass admin — phone + PIN login, admins only, for when Google is down.
+# Set ADMIN_EMAIL to your own Google address so your first Google sign-in binds
+# to this admin row instead of creating a separate ordinary account.
 Environment=ADMIN_PHONE=+1234567890
 Environment=ADMIN_NAME=Admin
 Environment=ADMIN_PIN=0000
-Environment=SECRET_KEY=change-me-to-a-random-string
+Environment=ADMIN_EMAIL=you@gmail.com
 
 ExecStart=/usr/bin/node dist/server.js
 

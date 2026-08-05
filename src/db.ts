@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import bcrypt from 'bcryptjs';
+// Type-only: erased at compile time, so this doesn't create a cycle with auth.ts.
+import type { User } from './auth';
 
 const dbPath = process.env.DB_PATH ?? './data/expenses.db';
 
@@ -20,9 +22,12 @@ export function initDb(): void {
 
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      phone TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
-      pin_hash TEXT NOT NULL,
+      google_sub TEXT,
+      email TEXT,
+      avatar_url TEXT,
+      phone TEXT,
+      pin_hash TEXT,
       is_admin INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -68,9 +73,21 @@ export function initDb(): void {
       PRIMARY KEY (expense_id, user_id, night_date)
     );
 
+    CREATE TABLE IF NOT EXISTS trip_invites (
+      token TEXT PRIMARY KEY,
+      trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      created_by INTEGER NOT NULL REFERENCES users(id),
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      uses INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_trip_invites_trip ON trip_invites(trip_id);
+
     CREATE TABLE IF NOT EXISTS access_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      phone TEXT NOT NULL,
+      identifier TEXT NOT NULL,
       user_name TEXT,
       ip TEXT,
       success INTEGER NOT NULL,
@@ -83,19 +100,91 @@ export function initDb(): void {
     "ALTER TABLE expenses ADD COLUMN type TEXT NOT NULL DEFAULT 'standard'",
     "ALTER TABLE expenses ADD COLUMN from_date TEXT",
     "ALTER TABLE expenses ADD COLUMN to_date TEXT",
+    'ALTER TABLE users ADD COLUMN google_sub TEXT',
+    'ALTER TABLE users ADD COLUMN email TEXT',
+    'ALTER TABLE users ADD COLUMN avatar_url TEXT',
+    'ALTER TABLE access_log RENAME COLUMN phone TO identifier',
   ]) {
-    try { db.exec(sql); } catch { /* column already exists */ }
+    try { db.exec(sql); } catch { /* already applied */ }
   }
+
+  // UNIQUE lives in indexes rather than the column definitions so the same
+  // statements work on a fresh DB and on one upgraded via ALTER TABLE above.
+  // SQLite treats NULLs as distinct, so unlinked rows don't collide.
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email      ON users(email);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone      ON users(phone);
+  `);
+
+  assertUsersSchemaIsGoogleReady();
 
   if (process.env.NODE_ENV === 'production') seedAdmin();
   else seedDevUsers();
 }
 
+/**
+ * Pre-Google DBs declared users.phone and users.pin_hash NOT NULL, and SQLite
+ * cannot drop a NOT NULL constraint with ALTER TABLE. A Google signup has
+ * neither value, so every insert would fail at runtime — fail loudly at boot
+ * instead, with the fix.
+ */
+function assertUsersSchemaIsGoogleReady(): void {
+  const cols = db.prepare('PRAGMA table_info(users)').all() as { name: string; notnull: number }[];
+  const legacy = cols.filter(c => (c.name === 'phone' || c.name === 'pin_hash') && c.notnull === 1);
+  if (legacy.length === 0) return;
+
+  const names = legacy.map(c => c.name).join(' and ');
+  throw new Error(
+    `Legacy users schema: ${names} still NOT NULL, so Google signups cannot be inserted.\n` +
+    `SQLite can't drop NOT NULL, so this DB must be recreated:\n` +
+    `  systemctl stop telechizapp && rm -f ${dbPath}* && systemctl start telechizapp\n` +
+    `(this deletes all users, trips and expenses)`
+  );
+}
+
 const LOG_TTL_DAYS = 2;
 
-export function logAccess(phone: string, userName: string | null, ip: string, success: boolean): void {
+/** `identifier` is the email for Google logins, the phone for PIN logins. */
+export function logAccess(identifier: string, userName: string | null, ip: string, success: boolean): void {
   db.prepare("DELETE FROM access_log WHERE created_at < datetime('now', ?)").run(`-${LOG_TTL_DAYS} days`);
-  db.prepare('INSERT INTO access_log (phone, user_name, ip, success) VALUES (?, ?, ?, ?)').run(phone, userName, ip, success ? 1 : 0);
+  db.prepare('INSERT INTO access_log (identifier, user_name, ip, success) VALUES (?, ?, ?, ?)').run(identifier, userName, ip, success ? 1 : 0);
+}
+
+/**
+ * Resolves a Google profile to a user row, creating one if needed (signup is
+ * open). Matching by google_sub first, then by email, lets a pre-seeded row —
+ * notably the break-glass admin — keep its id and is_admin flag when its owner
+ * first signs in with Google.
+ */
+export function upsertGoogleUser(p: {
+  sub: string; email: string; name: string; picture: string | null;
+}): User {
+  const reload = (id: number | bigint): User => {
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as User | undefined;
+    if (!row) throw new Error(`user ${id} vanished during Google sign-in`);
+    return row;
+  };
+
+  const bySub = db.prepare('SELECT * FROM users WHERE google_sub = ?').get(p.sub) as User | undefined;
+  if (bySub) {
+    db.prepare('UPDATE users SET name = ?, email = ?, avatar_url = ? WHERE id = ?')
+      .run(p.name, p.email, p.picture, bySub.id);
+    return reload(bySub.id);
+  }
+
+  const byEmail = db.prepare('SELECT * FROM users WHERE email = ?').get(p.email) as User | undefined;
+  if (byEmail) {
+    db.prepare('UPDATE users SET google_sub = ?, avatar_url = ? WHERE id = ?')
+      .run(p.sub, p.picture, byEmail.id);
+    return reload(byEmail.id);
+  }
+
+  const info = db.prepare(
+    'INSERT INTO users (name, google_sub, email, avatar_url, is_admin) VALUES (?, ?, ?, ?, 0)'
+  ).run(p.name, p.sub, p.email, p.picture);
+
+  return reload(info.lastInsertRowid);
 }
 
 function seedAdmin(): void {
@@ -105,13 +194,16 @@ function seedAdmin(): void {
   const phone = process.env.ADMIN_PHONE ?? '+1234567890';
   const name  = process.env.ADMIN_NAME  ?? 'Admin';
   const pin   = process.env.ADMIN_PIN   ?? '0000';
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
   const hash  = bcrypt.hashSync(pin, 10);
 
   db.prepare(
-    'INSERT INTO users (phone, name, pin_hash, is_admin) VALUES (?, ?, ?, 1)'
-  ).run(phone, name, hash);
+    'INSERT INTO users (phone, name, pin_hash, email, is_admin) VALUES (?, ?, ?, ?, 1)'
+  ).run(phone, name, hash, email);
 
   console.log(`Admin user created — phone: ${phone}, PIN: ${pin}`);
+  if (email) console.log(`Admin will be linked to Google account ${email} on first sign-in`);
+  else console.log('No ADMIN_EMAIL set — signing in with Google will create a separate non-admin user');
 }
 
 function seedDevUsers(): void {

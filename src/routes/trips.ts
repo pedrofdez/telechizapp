@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { requireLogin } from '../auth';
+import { requireLogin, requireAdmin } from '../auth';
 import { db } from '../db';
 import { render } from '../template';
 import { getBalances, calculateSettlements } from '../services/settlements';
 import { listNights } from '../services/accommodation';
+import { listActiveInvites } from '../services/invites';
 import type { User } from '../auth';
 
 const router = Router();
@@ -128,11 +129,55 @@ router.get('/trip/:id', requireLogin, (req, res) => {
   }));
   const settlements = calculateSettlements(tripId);
 
+  // Only admins may add members after creation, so only they need the candidate list.
+  const canManageMembers = Boolean(user.is_admin);
+  const nonMembers = canManageMembers
+    ? db.prepare(`
+        SELECT id, name FROM users
+        WHERE id NOT IN (SELECT user_id FROM trip_members WHERE trip_id = ?)
+        ORDER BY name
+      `).all(tripId) as { id: number; name: string }[]
+    : [];
+
+  const invites = canManageMembers ? listActiveInvites(tripId) : [];
+
   res.send(render('trip-detail.html', {
     ...res.locals,
     user, trip, members, memberCount: members.length,
     expenses: expensesAnnotated, balances, settlements,
+    canManageMembers, nonMembers, invites,
   }));
+});
+
+/**
+ * Adds members to an existing trip. Admin-only.
+ *
+ * Joining late is safe for the money: getBalances() derives its rows from
+ * trip_members, so a new member starts at 0/0/0 and only appears in the
+ * settlement plan once they're included in an expense split.
+ */
+router.post('/trip/:id/members/add', requireAdmin, (req, res) => {
+  const tripId = Number(req.params.id);
+
+  const trip = db.prepare('SELECT id FROM trips WHERE id = ?').get(tripId) as { id: number } | undefined;
+  if (!trip) { res.status(404).send('Trip not found'); return; }
+
+  // Checkbox arrays arrive as an array or a bare single value.
+  const raw = req.body?.members;
+  let ids: number[] = [];
+  if (Array.isArray(raw)) ids = raw.map(Number);
+  else if (raw != null) ids = [Number(raw)];
+
+  // The SELECT drops ids that don't exist in users; OR IGNORE absorbs anyone
+  // already on the trip, so a double submit is harmless.
+  const add = db.prepare(
+    'INSERT OR IGNORE INTO trip_members (trip_id, user_id) SELECT ?, id FROM users WHERE id = ?'
+  );
+  for (const uid of ids) {
+    if (Number.isInteger(uid)) add.run(tripId, uid);
+  }
+
+  res.redirect(`/trip/${tripId}`);
 });
 
 export default router;

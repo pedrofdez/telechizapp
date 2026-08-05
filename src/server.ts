@@ -7,6 +7,7 @@ import authRoutes    from './routes/auth';
 import tripRoutes    from './routes/trips';
 import expenseRoutes from './routes/expenses';
 import adminRoutes   from './routes/admin';
+import inviteRoutes  from './routes/invites';
 
 const PORT = Number(process.env.PORT ?? 8000);
 
@@ -46,6 +47,7 @@ app.use('/', authRoutes);
 app.use('/', tripRoutes);
 app.use('/', expenseRoutes);
 app.use('/', adminRoutes);
+app.use('/', inviteRoutes);
 
 // 404
 app.use((_req: Request, res: Response) => {

@@ -7,8 +7,8 @@ import type { User } from '../auth';
 const router = Router();
 
 function getAdminData() {
-  const users = db.prepare('SELECT id, phone, name, is_admin, created_at FROM users ORDER BY name').all() as {
-    id: number; phone: string; name: string; is_admin: number; created_at: string;
+  const users = db.prepare('SELECT id, phone, email, name, is_admin, created_at FROM users ORDER BY name').all() as {
+    id: number; phone: string | null; email: string | null; name: string; is_admin: number; created_at: string;
   }[];
   const trips = db.prepare(`
     SELECT t.id, t.name, t.created_at, u.name AS created_by_name,
@@ -25,8 +25,8 @@ function getAdminData() {
     member_count: number; expense_count: number; total_amount: number;
   }[];
   const accessLog = db.prepare(
-    'SELECT phone, user_name, ip, success, created_at FROM access_log ORDER BY created_at DESC LIMIT 100'
-  ).all() as { phone: string; user_name: string | null; ip: string; success: number; created_at: string }[];
+    'SELECT identifier, user_name, ip, success, created_at FROM access_log ORDER BY created_at DESC LIMIT 100'
+  ).all() as { identifier: string; user_name: string | null; ip: string; success: number; created_at: string }[];
   return { users, trips, accessLog };
 }
 
@@ -47,6 +47,7 @@ router.post('/admin/user/add', requireAdmin, (req, res) => {
   const phone = (req.body?.phone as string ?? '').trim();
   const name  = (req.body?.name  as string ?? '').trim();
   const pin   = (req.body?.pin   as string ?? '').trim();
+  const email = (req.body?.email as string ?? '').trim().toLowerCase() || null;
 
   const renderErr = (error: string) => {
     const { users, trips } = getAdminData();
@@ -60,7 +61,8 @@ router.post('/admin/user/add', requireAdmin, (req, res) => {
   if (!/^\d{4,6}$/.test(pin))  { res.send(renderErr(t.adminErrorPin)); return; }
 
   try {
-    db.prepare('INSERT INTO users (phone, name, pin_hash) VALUES (?, ?, ?)').run(phone, name, hashPin(pin));
+    db.prepare('INSERT INTO users (phone, name, pin_hash, email) VALUES (?, ?, ?, ?)')
+      .run(phone, name, hashPin(pin), email);
     res.redirect('/admin?success=1');
   } catch {
     res.send(renderErr(t.adminErrorPhone));
@@ -72,8 +74,10 @@ router.post('/admin/user/:id/edit', requireAdmin, (req, res) => {
   const name  = (req.body?.name  as string ?? '').trim();
   const phone = (req.body?.phone as string ?? '').trim();
   const pin   = (req.body?.pin   as string ?? '').trim();
+  const email = (req.body?.email as string ?? '').trim().toLowerCase();
   if (name)  db.prepare('UPDATE users SET name  = ? WHERE id = ?').run(name,  uid);
   if (phone) db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(phone, uid);
+  if (email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, uid);
   if (pin && /^\d{4,6}$/.test(pin)) db.prepare('UPDATE users SET pin_hash = ? WHERE id = ?').run(hashPin(pin), uid);
   res.redirect('/admin?success=1');
 });

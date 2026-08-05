@@ -4,8 +4,9 @@ A self-hosted expense tracker for friend groups on trips. Log expenses as you go
 
 ## Features
 
-- Phone number + PIN login (no email, no OAuth)
+- Google sign-in — anyone with a Google account can sign up
 - Create trips and invite members
+- Shareable invite links — admins share a URL, people sign in with Google and join the trip (7-day expiry, revocable)
 - Add expenses — who paid, how much, split equally among chosen members
 - Automatic settlement calculation (minimum number of transfers to settle all debts)
 - Admin panel to manage users and trips
@@ -29,6 +30,8 @@ npm start
 ```
 
 Open [http://localhost:8000](http://localhost:8000).
+
+Google sign-in needs no setup locally — leave `GOOGLE_CLIENT_ID` unset and the button is hidden, leaving the PIN form, which every seeded user can use in development.
 
 In development, the following test users are seeded automatically on first run (all with PIN `0000`):
 
@@ -59,9 +62,13 @@ All config via environment variables:
 |----------|---------|-------------|
 | `PORT` | `8000` | HTTP port |
 | `DB_PATH` | `./data/expenses.db` | SQLite file path |
-| `ADMIN_PHONE` | `+1234567890` | Admin phone (production seed) |
+| `BASE_URL` | `http://localhost:PORT` | Public origin; the Google redirect URI is `BASE_URL/auth/google/callback` |
+| `GOOGLE_CLIENT_ID` | — | OAuth client ID; Google login is hidden when unset |
+| `GOOGLE_CLIENT_SECRET` | — | OAuth client secret |
+| `ADMIN_EMAIL` | — | Google address bound to the admin row on first sign-in |
+| `ADMIN_PHONE` | `+1234567890` | Break-glass admin phone (production seed) |
 | `ADMIN_NAME` | `Admin` | Admin display name |
-| `ADMIN_PIN` | `0000` | Admin initial PIN |
+| `ADMIN_PIN` | `0000` | Break-glass admin initial PIN |
 | `SECRET_KEY` | — | Cookie signing secret |
 | `NODE_ENV` | `development` | Set to `production` on server |
 
@@ -85,11 +92,14 @@ sudo bash deploy.sh yourdomain.com
 
 The script installs Node 22, [Caddy](https://caddyserver.com) (auto-HTTPS), compiles the app in place, and configures a systemd service.
 
-Before starting the service, set your credentials:
+Before starting the service, create a Google OAuth client (**Web application**) at
+[console.cloud.google.com/apis/credentials](https://console.cloud.google.com/apis/credentials),
+adding `https://yourdomain.com/auth/google/callback` as an Authorized redirect URI. Then set your credentials:
 
 ```bash
 sudo nano /etc/systemd/system/telechizapp.service
-# Edit ADMIN_PHONE, ADMIN_PIN, SECRET_KEY
+# Edit BASE_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+#      ADMIN_EMAIL, ADMIN_PHONE, ADMIN_PIN, SECRET_KEY
 
 sudo systemctl daemon-reload
 sudo systemctl start telechizapp

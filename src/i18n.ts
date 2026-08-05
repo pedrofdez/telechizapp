@@ -13,6 +13,13 @@ export interface Translations {
   loginSubmit: string;
   loginErrorRequired: string;
   loginErrorInvalid: string;
+  loginGoogle: string;
+  loginGoogleHint: string;
+  loginAdminAccess: string;
+  loginErrorGoogle: string;
+  loginErrorUnverified: string;
+  loginErrorGoogleDisabled: string;
+  loginErrorAdminOnly: string;
   // dashboard
   dashTitle: string;
   dashNewTrip: string;
@@ -32,6 +39,27 @@ export interface Translations {
   tripBack: string;
   tripAddExpense: string;
   tripMembers: string;
+  tripManageMembers: string;
+  tripCurrentMembers: string;
+  tripAddMembers: string;
+  tripAddMembersSubmit: string;
+  tripNoUsersToAdd: string;
+  tripInviteLink: string;
+  tripInviteHint: string;
+  tripInviteCreate: string;
+  tripInviteCopy: string;
+  tripInviteCopied: string;
+  tripInviteRevoke: string;
+  tripInviteExpires: string;
+  tripInviteNone: string;
+  tripInviteUses: string;
+  // invite landing
+  inviteTitle: string;
+  inviteSubtitle: string;
+  inviteJoinHint: string;
+  inviteSignIn: string;
+  inviteInvalidTitle: string;
+  inviteInvalidBody: string;
   tripSettlements: string;
   tripAllSettled: string;
   tripBalances: string;
@@ -72,6 +100,7 @@ export interface Translations {
   adminTitle: string;
   adminAddUser: string;
   adminPhone: string;
+  adminEmail: string;
   adminName: string;
   adminPin: string;
   adminNewPin: string;
@@ -129,6 +158,13 @@ const en: Translations = {
   loginSubmit: 'Log in',
   loginErrorRequired: 'Phone and PIN are required.',
   loginErrorInvalid: 'Invalid phone number or PIN.',
+  loginGoogle: 'Continue with Google',
+  loginGoogleHint: 'Sign in with your Google account to get started.',
+  loginAdminAccess: 'Admin access',
+  loginErrorGoogle: 'Google sign-in failed. Please try again.',
+  loginErrorUnverified: 'Your Google email address is not verified.',
+  loginErrorGoogleDisabled: 'Google sign-in is not configured on this server.',
+  loginErrorAdminOnly: 'PIN login is for admins only — please use Google.',
   dashTitle: 'My Trips',
   dashNewTrip: '+ New Trip',
   dashExpenses: 'expenses',
@@ -145,6 +181,26 @@ const en: Translations = {
   tripBack: '← Trips',
   tripAddExpense: '+ Add expense',
   tripMembers: 'members',
+  tripManageMembers: 'Manage members',
+  tripCurrentMembers: 'Current members',
+  tripAddMembers: 'Add to this trip',
+  tripAddMembersSubmit: 'Add selected',
+  tripNoUsersToAdd: 'Everyone already belongs to this trip.',
+  tripInviteLink: 'Invite link',
+  tripInviteHint: 'Anyone with this link can sign in with Google and join this trip.',
+  tripInviteCreate: 'Create invite link',
+  tripInviteCopy: 'Copy',
+  tripInviteCopied: 'Copied',
+  tripInviteRevoke: 'Revoke',
+  tripInviteExpires: 'Expires',
+  tripInviteNone: 'No active invite link.',
+  tripInviteUses: 'joined',
+  inviteTitle: 'You have been invited',
+  inviteSubtitle: 'Join this trip on Telechizapp:',
+  inviteJoinHint: 'Sign in and you will be added to the trip automatically.',
+  inviteSignIn: 'Go to sign in',
+  inviteInvalidTitle: 'Invite not valid',
+  inviteInvalidBody: 'This invite link has expired or been revoked. Ask an admin for a new one.',
   tripSettlements: 'Settlement Plan',
   tripAllSettled: 'All settled up!',
   tripBalances: 'Balances',
@@ -183,6 +239,7 @@ const en: Translations = {
   adminTitle: 'Admin Panel',
   adminAddUser: 'Add User',
   adminPhone: 'Phone',
+  adminEmail: 'Email',
   adminName: 'Name',
   adminPin: 'PIN',
   adminNewPin: 'New PIN (optional)',
@@ -237,6 +294,13 @@ const es: Translations = {
   loginSubmit: 'Entrar',
   loginErrorRequired: 'El teléfono y el PIN son obligatorios.',
   loginErrorInvalid: 'Teléfono o PIN incorrectos.',
+  loginGoogle: 'Continuar con Google',
+  loginGoogleHint: 'Inicia sesión con tu cuenta de Google para empezar.',
+  loginAdminAccess: 'Acceso de administrador',
+  loginErrorGoogle: 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.',
+  loginErrorUnverified: 'Tu dirección de Google no está verificada.',
+  loginErrorGoogleDisabled: 'El acceso con Google no está configurado en este servidor.',
+  loginErrorAdminOnly: 'El acceso por PIN es solo para administradores — usa Google.',
   dashTitle: 'Mis viajes',
   dashNewTrip: '+ Nuevo viaje',
   dashExpenses: 'gastos',
@@ -253,6 +317,26 @@ const es: Translations = {
   tripBack: '← Viajes',
   tripAddExpense: '+ Añadir gasto',
   tripMembers: 'participantes',
+  tripManageMembers: 'Gestionar participantes',
+  tripCurrentMembers: 'Participantes actuales',
+  tripAddMembers: 'Añadir a este viaje',
+  tripAddMembersSubmit: 'Añadir seleccionados',
+  tripNoUsersToAdd: 'Todos los usuarios ya están en este viaje.',
+  tripInviteLink: 'Enlace de invitación',
+  tripInviteHint: 'Cualquiera con este enlace puede entrar con Google y unirse a este viaje.',
+  tripInviteCreate: 'Crear enlace de invitación',
+  tripInviteCopy: 'Copiar',
+  tripInviteCopied: 'Copiado',
+  tripInviteRevoke: 'Revocar',
+  tripInviteExpires: 'Caduca',
+  tripInviteNone: 'No hay ningún enlace activo.',
+  tripInviteUses: 'se han unido',
+  inviteTitle: 'Te han invitado',
+  inviteSubtitle: 'Únete a este viaje en Telechizapp:',
+  inviteJoinHint: 'Inicia sesión y te añadiremos al viaje automáticamente.',
+  inviteSignIn: 'Ir al inicio de sesión',
+  inviteInvalidTitle: 'Invitación no válida',
+  inviteInvalidBody: 'Este enlace ha caducado o ha sido revocado. Pide uno nuevo a un administrador.',
   tripSettlements: 'Plan de liquidación',
   tripAllSettled: '¡Todo saldado!',
   tripBalances: 'Balances',
@@ -291,6 +375,7 @@ const es: Translations = {
   adminTitle: 'Panel de administración',
   adminAddUser: 'Añadir usuario',
   adminPhone: 'Teléfono',
+  adminEmail: 'Correo',
   adminName: 'Nombre',
   adminPin: 'PIN',
   adminNewPin: 'Nuevo PIN (opcional)',

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Telechizapp — a self-hosted, server-rendered Express app for splitting trip expenses among friends. Phone + PIN login (no email/OAuth), SQLite storage, no frontend build step.
+Telechizapp — a self-hosted, server-rendered Express app for splitting trip expenses among friends. Google sign-in (open signup), SQLite storage, no frontend build step.
 
 ## Commands
 
@@ -60,7 +60,23 @@ Strings live in `src/i18n.ts`. To add a string: add the key to the `Translations
 
 ### Auth
 
-`requireLogin` and `requireAdmin` middleware live in `src/auth.ts`. PINs are hashed with bcryptjs. The login route writes to `access_log`, which is pruned to 2 days on each insert (`db.ts:logAccess`). Admin seeding runs only in `NODE_ENV=production` from env vars (`ADMIN_PHONE`, `ADMIN_NAME`, `ADMIN_PIN`); otherwise a fixed dev fixture of 6 users (PIN `0000`) is seeded.
+`requireLogin` and `requireAdmin` middleware live in `src/auth.ts`. Sessions are unchanged (in-memory Map, 30-day TTL).
+
+**Google sign-in is the primary login, and signup is open** — any Google account that completes the flow gets a user row created automatically with `is_admin = 0`. There is no allowlist. If you need to lock the app down, that's a feature change, not a config flag.
+
+`src/services/google.ts` hand-rolls the OAuth 2.0 authorization-code flow against Google — no passport, no openid-client, no new npm deps (it uses global `fetch`). It reads `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `BASE_URL`; the redirect URI is always `${BASE_URL}/auth/google/callback` and must match the Authorized redirect URI registered in Google Cloud Console exactly. When the two credentials are absent, `isConfigured()` is false, the button is hidden and `/auth/google` bounces to `/login?error=disabled` — so local dev works with no Google setup at all.
+
+CSRF is handled by a `oauth_state` cookie: `/auth/google` issues a random state into an httpOnly cookie and the callback refuses to proceed unless `?state` matches it. The `id_token` JWT signature is **not** verified — deliberately, because the token arrives over TLS from a direct server-to-server POST to Google's token endpoint. Don't reuse `decodeIdToken` on anything that came from a browser. Logins with `email_verified: false` are rejected.
+
+`db.ts:upsertGoogleUser` resolves a profile to a row by **`google_sub` first, then `email`**, and only creates a new row if neither matches. The email fallback is what lets a pre-seeded row (notably the break-glass admin) keep its id and `is_admin` flag when its owner signs in with Google for the first time — the row's admin-set `name` wins over Google's. Because expenses, splits and trip memberships all reference `users.id`, that matching order is what preserves history; don't reorder it.
+
+**Break-glass PIN login is still there** (`POST /login`, bcryptjs, `hashPin`/`verifyPin`) but in production it is **admin-only** — a non-admin with a valid PIN is refused. In dev (`NODE_ENV !== 'production'`) any seeded fixture user may use it, which is how you log in locally without Google. `/settings` (PIN change) is gated on the user actually having a `pin_hash`, and the navbar link is hidden otherwise.
+
+Admin seeding runs only in `NODE_ENV=production` from `ADMIN_PHONE`, `ADMIN_NAME`, `ADMIN_PIN` and `ADMIN_EMAIL`; otherwise a fixed dev fixture of 8 users (PIN `0000`) is seeded. Set `ADMIN_EMAIL` or your Google sign-in will create a second, ordinary account instead of linking to the admin row.
+
+`access_log` is written on every login attempt (Google and PIN) and pruned to 2 days on each insert (`db.ts:logAccess`). Its first column is `identifier` — the email for Google logins, the phone for PIN logins. It was renamed from `phone`.
+
+**Schema note:** `users.phone` and `users.pin_hash` are now nullable, and `google_sub`/`email`/`avatar_url` were added. SQLite cannot drop a `NOT NULL` constraint via `ALTER TABLE`, so a DB created before this change cannot accept Google signups; `initDb` detects that and throws at boot with the fix (delete `data/expenses.db*` and restart, losing all data). Uniqueness for `google_sub`, `email` and `phone` lives in `CREATE UNIQUE INDEX` statements rather than column definitions so fresh and migrated DBs take the same path — SQLite treats NULLs as distinct, so unlinked rows don't collide.
 
 ### Settlement algorithm
 
@@ -79,12 +95,25 @@ For sort stability, accommodation expenses set `expense_date = today` at creatio
 ### Routes
 
 Four routers all mounted at `/`:
-- `routes/auth.ts` — `/login`, `/logout`, `/settings` (change PIN)
-- `routes/trips.ts` — `/`, `/trip/new`, `/trip/:id`
+- `routes/auth.ts` — `/login`, `/auth/google`, `/auth/google/callback`, `/logout`, `/settings` (change PIN)
+- `routes/trips.ts` — `/`, `/trip/new`, `/trip/:id`, `/trip/:id/members/add`
 - `routes/expenses.ts` — `/trip/:id/add`, `/expense/:id/delete`
 - `routes/admin.ts` — `/admin` and `/admin/user/*`, `/admin/trip/*`, `/admin/expense/*`
+- `routes/invites.ts` — `/invite/:token`, `/trip/:id/invite`, `/invite/:token/revoke`
 
 Access control: trip membership is required to view a trip or add an expense unless the user is admin. Expense deletion requires `paid_by === user.id` or admin.
+
+**Adding members after creation is admin-only** (`POST /trip/:id/members/add`, `requireAdmin`). `GET /trip/:id` precomputes `canManageMembers` and `nonMembers` (users not already on the trip) — the template can't compute either. The insert is `INSERT OR IGNORE ... SELECT ?, id FROM users WHERE id = ?`, so unknown user ids are dropped by the SELECT and existing members are absorbed by `OR IGNORE`, making double submits and hand-crafted ids harmless. Joining late doesn't disturb the money: `getBalances` derives its rows from `trip_members`, so a new member starts at 0/0/0 and only enters the settlement plan once they appear in an `expense_splits` row. There is deliberately no remove-member path — deleting a member who already has splits would silently unbalance the trip.
+
+### Trip invite links
+
+Admins create a shareable link from the trip page; anyone who opens it signs in with Google (creating an account if they don't have one) and is added to that trip. `services/invites.ts` owns the logic, `trip_invites` the storage. Tokens are 128-bit hex, multi-use, **expire after 7 days** (`INVITE_TTL_DAYS`) and are revocable; `getValidInvite` re-checks revoked/expired at redemption time, not just when the page loads, and rejects anything that isn't 32 hex chars before hitting the DB.
+
+**`/invite/:token` is the only public page besides `/login`.** It resolves the session with `auth.ts:currentUser` (which doesn't redirect, unlike `requireLogin`): signed in → redeem and go to the trip; signed out → park the token in a cookie and offer Google.
+
+The parking cookie is the crux. The invitee is logged out when they click, and `/auth/google/callback` has no other way to know which invite they came from — so `setPendingInvite` stores it in a short-lived `invite_token` cookie (same `SameSite=Lax` trick as `oauth_state`, and both cookies coexist through the round-trip). **Both** login paths — the Google callback and the break-glass PIN `POST /login` — end with `res.redirect(consumePendingInvite(...) ?? '/')`, so don't add a third login path without that call. If the cookie is lost the failure is benign: the user is simply logged in, and re-opening the link adds them immediately.
+
+Redemption is idempotent — `INSERT OR IGNORE` into `trip_members` — and `uses` only increments when a row is actually inserted, so re-opening a link doesn't inflate the count. An invite revoked while someone is mid-sign-in leaves them logged in but not joined. Deleting a trip cascades its invites away.
 
 ## Conventions
 
