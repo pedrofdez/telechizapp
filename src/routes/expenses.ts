@@ -14,6 +14,7 @@ interface ExpenseRow {
   id: number;
   trip_id: number;
   paid_by: number;
+  created_by: number | null;
   description: string;
   amount: number;
   expense_date: string;
@@ -37,6 +38,18 @@ interface ExpenseDraft {
   nights: Map<string, Set<number>>;
 }
 
+/**
+ * Who may edit or delete an expense: whoever paid for it, whoever entered it,
+ * or an admin. `created_by` is NULL only on rows predating that column, which
+ * initDb backfills to paid_by.
+ */
+export function canModifyExpense(
+  user: User,
+  row: { paid_by: number; created_by: number | null },
+): boolean {
+  return row.paid_by === user.id || row.created_by === user.id || Boolean(user.is_admin);
+}
+
 function getMembers(tripId: number, userId: number, isAdmin: boolean): Member[] | null {
   const trip = db.prepare('SELECT id FROM trips WHERE id = ?').get(tripId);
   if (!trip) return null;
@@ -49,7 +62,9 @@ function getMembers(tripId: number, userId: number, isAdmin: boolean): Member[] 
   `).all(tripId) as unknown as Member[];
 }
 
-function loadDraft(id: number): { draft: ExpenseDraft; tripId: number; paid_by: number } | null {
+function loadDraft(id: number): {
+  draft: ExpenseDraft; tripId: number; paid_by: number; created_by: number | null;
+} | null {
   const e = db.prepare('SELECT * FROM expenses WHERE id = ?').get(id) as ExpenseRow | undefined;
   if (!e) return null;
 
@@ -74,6 +89,7 @@ function loadDraft(id: number): { draft: ExpenseDraft; tripId: number; paid_by: 
   return {
     tripId: e.trip_id,
     paid_by: e.paid_by,
+    created_by: e.created_by,
     draft: {
       id,
       type: e.type === 'accommodation' ? 'accommodation' : 'standard',
@@ -177,6 +193,8 @@ function saveExpense(
   tripId: number,
   editId: number | null,
   t: Translations,
+  /** Who is entering it. Recorded on create; never reassigned on edit. */
+  createdBy: number,
 ): SaveResult {
   const type: ExpenseType = body?.type === 'accommodation' ? 'accommodation' : 'standard';
   const description = String(body?.description ?? '').trim();
@@ -230,9 +248,9 @@ function saveExpense(
       db.prepare('DELETE FROM expense_splits WHERE expense_id = ?').run(editId);
     } else {
       const r = db.prepare(
-        `INSERT INTO expenses (trip_id, paid_by, description, amount, expense_date, type, from_date, to_date)
-         VALUES (?, ?, ?, ?, ?, 'accommodation', ?, ?)`
-      ).run(tripId, paidBy, description, amount, todayISO(), fromDate, toDate);
+        `INSERT INTO expenses (trip_id, paid_by, created_by, description, amount, expense_date, type, from_date, to_date)
+         VALUES (?, ?, ?, ?, ?, ?, 'accommodation', ?, ?)`
+      ).run(tripId, paidBy, createdBy, description, amount, todayISO(), fromDate, toDate);
       expenseId = r.lastInsertRowid as number;
     }
 
@@ -287,9 +305,9 @@ function saveExpense(
     db.prepare('DELETE FROM expense_splits WHERE expense_id = ?').run(editId);
   } else {
     const r = db.prepare(
-      `INSERT INTO expenses (trip_id, paid_by, description, amount, expense_date, type)
-       VALUES (?, ?, ?, ?, ?, 'standard')`
-    ).run(tripId, paidBy, description, amount, expenseDate);
+      `INSERT INTO expenses (trip_id, paid_by, created_by, description, amount, expense_date, type)
+       VALUES (?, ?, ?, ?, ?, ?, 'standard')`
+    ).run(tripId, paidBy, createdBy, description, amount, expenseDate);
     expenseId = r.lastInsertRowid as number;
   }
 
@@ -331,7 +349,7 @@ router.post('/trip/:id/add', requireLogin, (req, res) => {
   const members = getMembers(tripId, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
 
-  const result = saveExpense(req.body, tripId, null, t);
+  const result = saveExpense(req.body, tripId, null, t, user.id);
   if (!result.ok) {
     renderForm(res, { user, tripId, members, draft: result.draft!, mode: 'create', error: result.error });
     return;
@@ -344,7 +362,7 @@ router.get('/expense/:id/edit', requireLogin, (req, res) => {
   const expenseId = Number(req.params.id);
   const loaded = loadDraft(expenseId);
   if (!loaded) { res.status(404).send('Not found'); return; }
-  if (loaded.paid_by !== user.id && !user.is_admin) { res.status(403).send('Access denied'); return; }
+  if (!canModifyExpense(user, loaded)) { res.status(403).send('Access denied'); return; }
 
   const members = getMembers(loaded.tripId, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
@@ -357,15 +375,16 @@ router.post('/expense/:id/edit', requireLogin, (req, res) => {
   const expenseId = Number(req.params.id);
   const { t } = res.locals;
 
-  const orig = db.prepare('SELECT trip_id, paid_by FROM expenses WHERE id = ?').get(expenseId) as
-    { trip_id: number; paid_by: number } | undefined;
+  const orig = db.prepare('SELECT trip_id, paid_by, created_by FROM expenses WHERE id = ?').get(expenseId) as
+    { trip_id: number; paid_by: number; created_by: number | null } | undefined;
   if (!orig) { res.status(404).send('Not found'); return; }
-  if (orig.paid_by !== user.id && !user.is_admin) { res.status(403).send('Access denied'); return; }
+  if (!canModifyExpense(user, orig)) { res.status(403).send('Access denied'); return; }
 
   const members = getMembers(orig.trip_id, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
 
-  const result = saveExpense(req.body, orig.trip_id, expenseId, t);
+  // createdBy is only consulted on insert, so the original creator is preserved.
+  const result = saveExpense(req.body, orig.trip_id, expenseId, t, user.id);
   if (!result.ok) {
     renderForm(res, { user, tripId: orig.trip_id, members, draft: result.draft!, mode: 'edit', error: result.error });
     return;
@@ -377,11 +396,11 @@ router.get('/expense/:id/delete', requireLogin, (req, res) => {
   const user = req.user as User;
   const expenseId = Number(req.params.id);
 
-  const expense = db.prepare('SELECT id, trip_id, paid_by FROM expenses WHERE id = ?').get(expenseId) as {
-    id: number; trip_id: number; paid_by: number;
+  const expense = db.prepare('SELECT id, trip_id, paid_by, created_by FROM expenses WHERE id = ?').get(expenseId) as {
+    id: number; trip_id: number; paid_by: number; created_by: number | null;
   } | undefined;
   if (!expense) { res.status(404).send('Not found'); return; }
-  if (expense.paid_by !== user.id && !user.is_admin) { res.status(403).send('Access denied'); return; }
+  if (!canModifyExpense(user, expense)) { res.status(403).send('Access denied'); return; }
 
   db.prepare('DELETE FROM expenses WHERE id = ?').run(expenseId);
   res.redirect(`/trip/${expense.trip_id}`);

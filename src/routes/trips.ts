@@ -5,6 +5,7 @@ import { render } from '../template';
 import { getBalances, calculateSettlements } from '../services/settlements';
 import { listNights } from '../services/accommodation';
 import { listActiveInvites } from '../services/invites';
+import { canModifyExpense } from './expenses';
 import type { User } from '../auth';
 
 const router = Router();
@@ -78,7 +79,7 @@ router.get('/trip/:id', requireLogin, (req, res) => {
   `).all(tripId) as { id: number; name: string }[];
 
   const expenses = db.prepare(`
-    SELECT e.id, e.description, e.amount, e.expense_date, e.paid_by,
+    SELECT e.id, e.description, e.amount, e.expense_date, e.paid_by, e.created_by,
       e.type, e.from_date, e.to_date,
       u.name AS paid_by_name, e.created_at,
       (SELECT GROUP_CONCAT(u2.name, ', ')
@@ -90,7 +91,8 @@ router.get('/trip/:id', requireLogin, (req, res) => {
     ORDER BY e.expense_date DESC, e.created_at DESC
   `).all(tripId) as {
     id: number; description: string; amount: number; expense_date: string;
-    paid_by: number; paid_by_name: string; created_at: string; split_names: string;
+    paid_by: number; created_by: number | null; paid_by_name: string;
+    created_at: string; split_names: string;
     type: string; from_date: string | null; to_date: string | null;
   }[];
 
@@ -117,8 +119,8 @@ router.get('/trip/:id', requireLogin, (req, res) => {
       isAccommodation,
       nightsCount,
       splits: splitsByExpense.get(e.id) ?? [],
-      canDelete: e.paid_by === user.id || Boolean(user.is_admin),
-      canEdit:   e.paid_by === user.id || Boolean(user.is_admin),
+      canDelete: canModifyExpense(user, e),
+      canEdit:   canModifyExpense(user, e),
     };
   });
 

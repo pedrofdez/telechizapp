@@ -88,7 +88,7 @@ Two `expenses.type` values: `'standard'` and `'accommodation'`. Settlement math 
 
 **Accommodation** has `from_date` and `to_date` (both NULL for standard). Range is **half-open** `[from, to)` — checkout night is not charged, matching hotel convention. Per-user-per-night assignments live in `expense_nights`. On insert/update, `services/accommodation.ts:computeNightShares` walks each night (cost = `amount / nights.length`), divides that night equally among its attendees, and writes the summed per-user totals into `expense_splits`. Cents-based math; remainder cents go to the first slot deterministically. Validation rejects ranges where any night has zero attendees.
 
-Editing is via `GET/POST /expense/:id/edit`, gated to creator (`paid_by === user.id`) or admin — works for both types, replacing splits (and nights, for accommodation) atomically. The accommodation form's night-by-member matrix is server-rendered when dates are known and re-built client-side via inline JS in `views/expense-form.html` when from/to change; checkbox state is preserved across rebuilds.
+Editing is via `GET/POST /expense/:id/edit`, gated by `expenses.ts:canModifyExpense` — works for both types, replacing splits (and nights, for accommodation) atomically. The accommodation form's night-by-member matrix is server-rendered when dates are known and re-built client-side via inline JS in `views/expense-form.html` when from/to change; checkbox state is preserved across rebuilds.
 
 For sort stability, accommodation expenses set `expense_date = today` at creation and that value is preserved on edit. The trip view's `ORDER BY e.expense_date DESC, e.created_at DESC` therefore treats them like any other expense.
 
@@ -101,7 +101,9 @@ Four routers all mounted at `/`:
 - `routes/admin.ts` — `/admin` and `/admin/user/*`, `/admin/trip/*`, `/admin/expense/*`
 - `routes/invites.ts` — `/invite/:token`, `/trip/:id/invite`, `/invite/:token/revoke`
 
-Access control: trip membership is required to view a trip or add an expense unless the user is admin. Expense deletion requires `paid_by === user.id` or admin.
+Access control: trip membership is required to view a trip or add an expense unless the user is admin.
+
+**Editing and deleting an expense both use the single predicate `expenses.ts:canModifyExpense`** — `paid_by === user.id || created_by === user.id || is_admin`. `paid_by` is who *paid*; `created_by` is who *entered the row*, and they differ whenever you record an expense someone else paid for. Use the helper rather than open-coding the check: it is applied in four places (`GET`/`POST /expense/:id/edit`, `GET /expense/:id/delete`, and the `canEdit`/`canDelete` flags in `trips.ts`), and they must not drift apart. `created_by` is set on insert only and deliberately **not** reassigned when someone else edits the row. It is nullable for rows predating the column, which `initDb` backfills to `paid_by` (granting no new rights, since the payer could already edit).
 
 **Adding members after creation is admin-only** (`POST /trip/:id/members/add`, `requireAdmin`). `GET /trip/:id` precomputes `canManageMembers` and `nonMembers` (users not already on the trip) — the template can't compute either. The insert is `INSERT OR IGNORE ... SELECT ?, id FROM users WHERE id = ?`, so unknown user ids are dropped by the SELECT and existing members are absorbed by `OR IGNORE`, making double submits and hand-crafted ids harmless. Joining late doesn't disturb the money: `getBalances` derives its rows from `trip_members`, so a new member starts at 0/0/0 and only enters the settlement plan once they appear in an `expense_splits` row. There is deliberately no remove-member path — deleting a member who already has splits would silently unbalance the trip.
 

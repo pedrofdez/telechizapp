@@ -50,6 +50,8 @@ export function initDb(): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
       paid_by INTEGER NOT NULL REFERENCES users(id),
+      -- Who entered the expense, which is not always who paid for it.
+      created_by INTEGER REFERENCES users(id),
       description TEXT NOT NULL,
       amount REAL NOT NULL,
       expense_date TEXT NOT NULL,
@@ -100,6 +102,7 @@ export function initDb(): void {
     "ALTER TABLE expenses ADD COLUMN type TEXT NOT NULL DEFAULT 'standard'",
     "ALTER TABLE expenses ADD COLUMN from_date TEXT",
     "ALTER TABLE expenses ADD COLUMN to_date TEXT",
+    'ALTER TABLE expenses ADD COLUMN created_by INTEGER REFERENCES users(id)',
     'ALTER TABLE users ADD COLUMN google_sub TEXT',
     'ALTER TABLE users ADD COLUMN email TEXT',
     'ALTER TABLE users ADD COLUMN avatar_url TEXT',
@@ -116,6 +119,10 @@ export function initDb(): void {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email      ON users(email);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone      ON users(phone);
   `);
+
+  // Rows predating created_by: assume the payer entered them. This grants no
+  // new rights — paid_by could already edit — it just keeps the column uniform.
+  db.exec('UPDATE expenses SET created_by = paid_by WHERE created_by IS NULL');
 
   assertUsersSchemaIsGoogleReady();
 
