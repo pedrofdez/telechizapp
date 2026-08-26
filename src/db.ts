@@ -90,6 +90,36 @@ export function initDb(): void {
 
     CREATE INDEX IF NOT EXISTS idx_trip_invites_trip ON trip_invites(trip_id);
 
+    CREATE TABLE IF NOT EXISTS settlement_confirmations (
+      trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+      debtor_confirmed_at TEXT,
+      creditor_confirmed_at TEXT,
+      PRIMARY KEY (trip_id, from_user_id, to_user_id, amount_cents),
+      CHECK (from_user_id != to_user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_settlement_confirmations_trip
+      ON settlement_confirmations(trip_id);
+
+    -- Any ledger change can alter the computed payment plan. Drop its old
+    -- acknowledgements so a previously confirmed amount never resurfaces as
+    -- paid after an edit, delete, or later correction.
+    CREATE TRIGGER IF NOT EXISTS clear_settlements_after_expense_insert
+    AFTER INSERT ON expenses BEGIN
+      DELETE FROM settlement_confirmations WHERE trip_id = NEW.trip_id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS clear_settlements_after_expense_update
+    AFTER UPDATE ON expenses BEGIN
+      DELETE FROM settlement_confirmations WHERE trip_id = NEW.trip_id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS clear_settlements_after_expense_delete
+    AFTER DELETE ON expenses BEGIN
+      DELETE FROM settlement_confirmations WHERE trip_id = OLD.trip_id;
+    END;
+
     CREATE TABLE IF NOT EXISTS access_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       identifier TEXT NOT NULL,

@@ -16,6 +16,37 @@ export interface Settlement {
   amount: number;
 }
 
+export interface SettlementConfirmation {
+  fromId: number;
+  toId: number;
+  amountCents: number;
+  debtorConfirmed: boolean;
+  creditorConfirmed: boolean;
+}
+
+export function getSettlementConfirmations(tripId: number): SettlementConfirmation[] {
+  const rows = db.prepare(`
+    SELECT from_user_id, to_user_id, amount_cents,
+      debtor_confirmed_at, creditor_confirmed_at
+    FROM settlement_confirmations
+    WHERE trip_id = ?
+  `).all(tripId) as {
+    from_user_id: number;
+    to_user_id: number;
+    amount_cents: number;
+    debtor_confirmed_at: string | null;
+    creditor_confirmed_at: string | null;
+  }[];
+
+  return rows.map(row => ({
+    fromId: row.from_user_id,
+    toId: row.to_user_id,
+    amountCents: row.amount_cents,
+    debtorConfirmed: Boolean(row.debtor_confirmed_at),
+    creditorConfirmed: Boolean(row.creditor_confirmed_at),
+  }));
+}
+
 export function getBalances(tripId: number): Balance[] {
   // Get all members of the trip
   const members = db.prepare(`

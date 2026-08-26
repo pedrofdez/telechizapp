@@ -86,6 +86,12 @@ Admin seeding runs only in `NODE_ENV=production` from `ADMIN_PHONE`, `ADMIN_NAME
 
 `src/services/settlements.ts`. `getBalances(tripId)` sums payments and split shares per member; `calculateSettlements(tripId)` does a greedy two-pointer pass over sorted creditors and debtors to produce the minimum-transfer plan. All money is rounded to cents; comparisons use a 1-cent tolerance (`0.01`) to ignore float dust. When splitting an expense across N people, the remainder cent is added onto the first split row (`expenses.ts` and the admin re-split path in `admin.ts`).
 
+### Closing trips and confirming payments
+
+`trips.is_active` controls whether new expenses may be added. Trip admins and global admins can toggle it through `POST /trip/:id/status`; both the add-expense page and its POST handler reject closed trips, so hiding the button is not the only enforcement. Reopening a trip deletes its settlement confirmations because new expenses can change every balance.
+
+Payment acknowledgements are available only while a trip is closed. Each current calculated transfer is keyed in `settlement_confirmations` by trip, debtor, creditor, and integer amount in cents. The debtor can confirm “paid,” which leaves the transfer waiting for receipt. The creditor's “received” confirmation also fills the debtor timestamp because receipt necessarily proves the money was sent, immediately marking the transfer paid off. A trip admin who is neither party gets a separate confirmation action that likewise fills both timestamps on their behalf. `POST /trip/:id/settlement/:fromId/:toId/:amountCents/confirm` recalculates the settlement and requires an exact current match before accepting a party or trip-admin signal. SQLite triggers clear all acknowledgements for the trip whenever an expense is inserted, updated, or deleted, preventing stale confirmations after a ledger correction.
+
 ### Expense types
 
 Two `expenses.type` values: `'standard'` and `'accommodation'`. Settlement math doesn't branch on type — both materialize their per-user totals into `expense_splits`, and `services/settlements.ts` reads only that table.
@@ -100,7 +106,7 @@ For sort stability, accommodation expenses set `expense_date = today` at creatio
 
 Four routers all mounted at `/`:
 - `routes/auth.ts` — `/login`, `/auth/google`, `/auth/google/callback`, `/logout`, `/settings`, `/settings/name`, `/settings/pin`
-- `routes/trips.ts` — `/`, `/trip/new`, `/trip/:id`, `/trip/:id/members/add`, `/trip/:id/members/:uid/admin`
+- `routes/trips.ts` — `/`, `/trip/new`, `/trip/:id`, `/trip/:id/status`, `/trip/:id/settlement/:fromId/:toId/:amountCents/confirm`, `/trip/:id/members/add`, `/trip/:id/members/:uid/admin`
 - `routes/expenses.ts` — `/trip/:id/add`, `/expense/:id/delete`
 - `routes/admin.ts` — `/admin` and `/admin/user/*`, `/admin/trip/*`, `/admin/expense/*`
 - `routes/invites.ts` — `/invite/:token`, `/trip/:id/invite`, `/invite/:token/revoke`

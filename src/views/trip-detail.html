@@ -1,11 +1,25 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{{trip.name}}</h1>
-    <p class="page-subtitle">{{memberCount}} {{t.tripMembers}}</p>
+    <p class="page-subtitle">{{memberCount}} {{t.tripMembers}} {{if trip.isClosed}}· <span class="badge badge--closed">{{t.tripClosed}}</span>{{/if}}</p>
   </div>
   <div class="page-header__actions">
     <a href="/" class="btn btn--ghost">{{t.tripBack}}</a>
+    {{if canManageStatus}}
+    <form method="POST" action="/trip/{{trip.id}}/status" class="header-form"
+      {{if !trip.isClosed}}onsubmit="return confirm('{{t.tripCloseConfirm}}')"{{/if}}>
+      {{if trip.isClosed}}
+      <input type="hidden" name="active" value="1" />
+      <button type="submit" class="btn btn--ghost">{{t.tripReopen}}</button>
+      {{else}}
+      <input type="hidden" name="active" value="0" />
+      <button type="submit" class="btn btn--ghost">{{t.tripClose}}</button>
+      {{/if}}
+    </form>
+    {{/if}}
+    {{if !trip.isClosed}}
     <a href="/trip/{{trip.id}}/add" class="btn btn--primary">{{t.tripAddExpense}}</a>
+    {{/if}}
   </div>
 </div>
 
@@ -15,14 +29,47 @@
     {{if settlements}}
     <div class="settlements-list">
       {{each settlements as s}}
-      <div class="settlement-item">
-        <span class="settlement-from">{{s.fromName}}</span>
-        <span class="settlement-arrow">→</span>
-        <span class="settlement-to">{{s.toName}}</span>
-        <span class="settlement-amount mono positive">{{s.amount}}</span>
+      <div class="settlement-entry">
+        <div class="settlement-item">
+          <span class="settlement-from">{{s.fromName}}</span>
+          <span class="settlement-arrow">→</span>
+          <span class="settlement-to">{{s.toName}}</span>
+          <span class="settlement-amount mono positive">{{s.amount}}</span>
+        </div>
+        {{if trip.isClosed}}
+        <div class="settlement-status {{if s.isDone}}settlement-status--done{{/if}}">
+          {{if s.isDone}}
+          <span class="badge badge--done">✓ {{t.tripSettlementDone}}</span>
+          {{else}}
+          <div class="settlement-checks">
+            <span class="settlement-check {{if s.debtorConfirmed}}settlement-check--yes{{/if}}">{{if s.debtorConfirmed}}✓{{else}}○{{/if}} {{t.tripSettlementPaid}}</span>
+            <span class="settlement-check {{if s.creditorConfirmed}}settlement-check--yes{{/if}}">{{if s.creditorConfirmed}}✓{{else}}○{{/if}} {{t.tripSettlementReceived}}</span>
+          </div>
+          <div class="settlement-actions">
+            {{if s.canConfirmPaid}}
+            <form method="POST" action="/trip/{{trip.id}}/settlement/{{s.fromId}}/{{s.toId}}/{{s.amountCents}}/confirm">
+              <button type="submit" class="btn btn--settlement">{{t.tripMarkPaid}}</button>
+            </form>
+            {{/if}}
+            {{if s.canConfirmReceived}}
+            <form method="POST" action="/trip/{{trip.id}}/settlement/{{s.fromId}}/{{s.toId}}/{{s.amountCents}}/confirm">
+              <button type="submit" class="btn btn--settlement">{{t.tripMarkReceived}}</button>
+            </form>
+            {{/if}}
+            {{if s.canConfirmAsAdmin}}
+            <form method="POST" action="/trip/{{trip.id}}/settlement/{{s.fromId}}/{{s.toId}}/{{s.amountCents}}/confirm"
+              onsubmit="return confirm('{{t.tripAdminConfirmPrompt}}')">
+              <button type="submit" class="btn btn--settlement">{{t.tripAdminConfirm}}</button>
+            </form>
+            {{/if}}
+          </div>
+          {{/if}}
+        </div>
+        {{/if}}
       </div>
       {{/each}}
     </div>
+    {{if !trip.isClosed}}<p class="form-hint settlement-hint">{{t.tripCloseToSettle}}</p>{{/if}}
     {{else}}
     <p class="no-data">{{t.tripAllSettled}}</p>
     {{/if}}
@@ -165,6 +212,6 @@
     {{/each}}
   </div>
   {{else}}
-  <p class="no-data">{{t.tripNoExpenses}} <a href="/trip/{{trip.id}}/add">{{t.tripAddOne}}</a></p>
+  <p class="no-data">{{t.tripNoExpenses}} {{if !trip.isClosed}}<a href="/trip/{{trip.id}}/add">{{t.tripAddOne}}</a>{{/if}}</p>
   {{/if}}
 </section>

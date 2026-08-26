@@ -56,6 +56,19 @@ export interface Translations {
   tripAdminBadge: string;
   tripMakeAdmin: string;
   tripRemoveAdmin: string;
+  tripClosed: string;
+  tripClose: string;
+  tripReopen: string;
+  tripCloseConfirm: string;
+  tripClosedExpenseBlocked: string;
+  tripCloseToSettle: string;
+  tripSettlementPaid: string;
+  tripSettlementReceived: string;
+  tripSettlementDone: string;
+  tripMarkPaid: string;
+  tripMarkReceived: string;
+  tripAdminConfirm: string;
+  tripAdminConfirmPrompt: string;
   // invite landing
   inviteTitle: string;
   inviteSubtitle: string;
@@ -207,6 +220,19 @@ const en: Translations = {
   tripAdminBadge: 'Trip admin',
   tripMakeAdmin: 'Make trip admin',
   tripRemoveAdmin: 'Remove trip admin',
+  tripClosed: 'Closed',
+  tripClose: 'Close trip',
+  tripReopen: 'Reopen trip',
+  tripCloseConfirm: 'Close this trip? No new expenses can be added until it is reopened.',
+  tripClosedExpenseBlocked: 'This trip is closed. Reopen it before adding an expense.',
+  tripCloseToSettle: 'Close the trip to let both sides confirm payments.',
+  tripSettlementPaid: 'Payment sent',
+  tripSettlementReceived: 'Payment received',
+  tripSettlementDone: 'Paid off',
+  tripMarkPaid: 'I paid',
+  tripMarkReceived: 'I received it',
+  tripAdminConfirm: 'Confirm transaction',
+  tripAdminConfirmPrompt: 'Confirm this transaction on behalf of both people?',
   inviteTitle: 'You have been invited',
   inviteSubtitle: 'Join this trip on Telechizapp:',
   inviteJoinHint: 'Sign in and you will be added to the trip automatically.',
@@ -352,6 +378,19 @@ const es: Translations = {
   tripAdminBadge: 'Admin del viaje',
   tripMakeAdmin: 'Hacer admin',
   tripRemoveAdmin: 'Quitar admin',
+  tripClosed: 'Cerrado',
+  tripClose: 'Cerrar viaje',
+  tripReopen: 'Reabrir viaje',
+  tripCloseConfirm: '¿Cerrar este viaje? No se podrán añadir gastos hasta que se vuelva a abrir.',
+  tripClosedExpenseBlocked: 'Este viaje está cerrado. Vuelve a abrirlo antes de añadir un gasto.',
+  tripCloseToSettle: 'Cierra el viaje para que ambas partes puedan confirmar los pagos.',
+  tripSettlementPaid: 'Pago enviado',
+  tripSettlementReceived: 'Pago recibido',
+  tripSettlementDone: 'Saldado',
+  tripMarkPaid: 'He pagado',
+  tripMarkReceived: 'Lo he recibido',
+  tripAdminConfirm: 'Confirmar transacción',
+  tripAdminConfirmPrompt: '¿Confirmar esta transacción en nombre de ambas personas?',
   inviteTitle: 'Te han invitado',
   inviteSubtitle: 'Únete a este viaje en Telechizapp:',
   inviteJoinHint: 'Inicia sesión y te añadiremos al viaje automáticamente.',

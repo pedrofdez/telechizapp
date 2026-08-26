@@ -334,6 +334,8 @@ router.get('/trip/:id/add', requireLogin, (req, res) => {
   const tripId = Number(req.params.id);
   const members = getMembers(tripId, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
+  const trip = db.prepare('SELECT is_active FROM trips WHERE id = ?').get(tripId) as { is_active: number } | undefined;
+  if (!trip?.is_active) { res.status(409).send(res.locals.t.tripClosedExpenseBlocked); return; }
 
   const draft: ExpenseDraft = {
     type: 'standard',
@@ -355,6 +357,8 @@ router.post('/trip/:id/add', requireLogin, (req, res) => {
 
   const members = getMembers(tripId, user.id, Boolean(user.is_admin));
   if (!members) { res.status(403).send('Access denied'); return; }
+  const trip = db.prepare('SELECT is_active FROM trips WHERE id = ?').get(tripId) as { is_active: number } | undefined;
+  if (!trip?.is_active) { res.status(409).send(t.tripClosedExpenseBlocked); return; }
 
   const result = saveExpense(req.body, tripId, null, t, user.id);
   if (!result.ok) {

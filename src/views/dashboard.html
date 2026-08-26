@@ -7,7 +7,7 @@
 <div class="trips-grid">
   {{each trips as trip}}
   <a class="trip-card" href="/trip/{{trip.id}}">
-    <div class="trip-card__name">{{trip.name}}</div>
+    <div class="trip-card__name">{{trip.name}} {{if trip.isClosed}}<span class="badge badge--closed">{{t.tripClosed}}</span>{{/if}}</div>
     <div class="trip-card__stats">
       <span class="trip-card__count">{{trip.expense_count}} {{t.dashExpenses}}</span>
       <span class="trip-card__total mono">{{trip.total_amount}}</span>

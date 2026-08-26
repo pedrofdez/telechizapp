@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireLogin, requireAdmin, isTripAdmin, canManageTrip } from '../auth';
 import { db } from '../db';
 import { render } from '../template';
-import { getBalances, calculateSettlements } from '../services/settlements';
+import { getBalances, calculateSettlements, getSettlementConfirmations } from '../services/settlements';
 import { listNights } from '../services/accommodation';
 import { listActiveInvites } from '../services/invites';
 import { canModifyExpense } from './expenses';
@@ -15,7 +15,7 @@ router.get('/', requireLogin, (req, res) => {
 
   const trips = db.prepare(`
     SELECT
-      t.id, t.name, t.created_at,
+      t.id, t.name, t.is_active, t.created_at,
       COUNT(DISTINCT e.id) AS expense_count,
       COALESCE(SUM(e.amount), 0) AS total_amount
     FROM trips t
@@ -23,9 +23,11 @@ router.get('/', requireLogin, (req, res) => {
     LEFT JOIN expenses e ON e.trip_id = t.id
     GROUP BY t.id
     ORDER BY t.created_at DESC
-  `).all(user.id) as { id: number; name: string; created_at: string; expense_count: number; total_amount: number }[];
+  `).all(user.id) as { id: number; name: string; is_active: number; created_at: string; expense_count: number; total_amount: number }[];
 
-  res.send(render('dashboard.html', { ...res.locals, user, trips }));
+  const tripRows = trips.map(trip => ({ ...trip, isClosed: !trip.is_active }));
+
+  res.send(render('dashboard.html', { ...res.locals, user, trips: tripRows }));
 });
 
 router.get('/trip/new', requireLogin, (req, res) => {
@@ -135,10 +137,36 @@ router.get('/trip/:id', requireLogin, (req, res) => {
     ...b,
     netClass: b.net > 0.005 ? 'positive' : b.net < -0.005 ? 'negative' : '',
   }));
-  const settlements = calculateSettlements(tripId);
+  const confirmations = new Map(
+    getSettlementConfirmations(tripId).map(c => [
+      `${c.fromId}:${c.toId}:${c.amountCents}`,
+      c,
+    ])
+  );
+  const settlements = calculateSettlements(tripId).map(s => {
+    const amountCents = Math.round(s.amount * 100);
+    const confirmation = confirmations.get(`${s.fromId}:${s.toId}:${amountCents}`);
+    const debtorConfirmed = confirmation?.debtorConfirmed ?? false;
+    const creditorConfirmed = confirmation?.creditorConfirmed ?? false;
+    return {
+      ...s,
+      amountCents,
+      debtorConfirmed,
+      creditorConfirmed,
+      isDone: debtorConfirmed && creditorConfirmed,
+      canConfirmPaid: !trip.is_active && s.fromId === user.id && !debtorConfirmed,
+      canConfirmReceived: !trip.is_active && s.toId === user.id && !creditorConfirmed,
+      canConfirmAsAdmin: !trip.is_active
+        && tripAdmin
+        && s.fromId !== user.id
+        && s.toId !== user.id
+        && !(debtorConfirmed && creditorConfirmed),
+    };
+  });
 
   // Trip admins manage the trip; only full admins may appoint other trip admins.
   const canManageMembers = Boolean(user.is_admin) || tripAdmin;
+  const canManageStatus = canManageMembers;
   const canAssignTripAdmins = Boolean(user.is_admin);
   const memberRows = members.map(m => ({
     ...m,
@@ -157,10 +185,90 @@ router.get('/trip/:id', requireLogin, (req, res) => {
 
   res.send(render('trip-detail.html', {
     ...res.locals,
-    user, trip, members: memberRows, memberCount: members.length,
+    user, trip: { ...trip, isClosed: !trip.is_active }, members: memberRows, memberCount: members.length,
     expenses: expensesAnnotated, balances, settlements,
-    canManageMembers, canAssignTripAdmins, nonMembers, invites,
+    canManageMembers, canManageStatus, canAssignTripAdmins, nonMembers, invites,
   }));
+});
+
+/** Closes or reopens a trip. Reopening invalidates payment acknowledgements. */
+router.post('/trip/:id/status', requireLogin, (req, res) => {
+  const user = req.user as User;
+  const tripId = Number(req.params.id);
+  const trip = db.prepare('SELECT id FROM trips WHERE id = ?').get(tripId) as { id: number } | undefined;
+  if (!trip) { res.status(404).send('Trip not found'); return; }
+  if (!canManageTrip(user, tripId)) { res.status(403).send('Access denied'); return; }
+
+  const makeActive = req.body?.active === '1';
+  db.exec('BEGIN');
+  try {
+    db.prepare('UPDATE trips SET is_active = ? WHERE id = ?').run(makeActive ? 1 : 0, tripId);
+    if (makeActive) {
+      db.prepare('DELETE FROM settlement_confirmations WHERE trip_id = ?').run(tripId);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  res.redirect(`/trip/${tripId}`);
+});
+
+/** Records one side of the debtor/creditor payment handshake. */
+router.post('/trip/:id/settlement/:fromId/:toId/:amountCents/confirm', requireLogin, (req, res) => {
+  const user = req.user as User;
+  const tripId = Number(req.params.id);
+  const fromId = Number(req.params.fromId);
+  const toId = Number(req.params.toId);
+  const amountCents = Number(req.params.amountCents);
+
+  if (![tripId, fromId, toId, amountCents].every(Number.isInteger) || amountCents <= 0) {
+    res.status(400).send('Bad request'); return;
+  }
+
+  const trip = db.prepare('SELECT is_active FROM trips WHERE id = ?').get(tripId) as
+    { is_active: number } | undefined;
+  if (!trip) { res.status(404).send('Trip not found'); return; }
+  if (trip.is_active) { res.status(409).send('Trip must be closed first'); return; }
+  const isParty = user.id === fromId || user.id === toId;
+  const adminOverride = !isParty && isTripAdmin(user.id, tripId);
+  if (!isParty && !adminOverride) { res.status(403).send('Access denied'); return; }
+
+  const current = calculateSettlements(tripId).find(s =>
+    s.fromId === fromId && s.toId === toId && Math.round(s.amount * 100) === amountCents
+  );
+  if (!current) { res.status(409).send('Settlement is no longer current'); return; }
+
+  db.prepare(`
+    INSERT OR IGNORE INTO settlement_confirmations
+      (trip_id, from_user_id, to_user_id, amount_cents)
+    VALUES (?, ?, ?, ?)
+  `).run(tripId, fromId, toId, amountCents);
+
+  if (adminOverride) {
+    db.prepare(`
+      UPDATE settlement_confirmations
+      SET debtor_confirmed_at = datetime('now'), creditor_confirmed_at = datetime('now')
+      WHERE trip_id = ? AND from_user_id = ? AND to_user_id = ? AND amount_cents = ?
+    `).run(tripId, fromId, toId, amountCents);
+  } else if (user.id === toId) {
+    // Receipt proves the money was sent as well, so the creditor's stronger
+    // confirmation completes both sides even if the debtor did not tap first.
+    db.prepare(`
+      UPDATE settlement_confirmations
+      SET debtor_confirmed_at = COALESCE(debtor_confirmed_at, datetime('now')),
+          creditor_confirmed_at = datetime('now')
+      WHERE trip_id = ? AND from_user_id = ? AND to_user_id = ? AND amount_cents = ?
+    `).run(tripId, fromId, toId, amountCents);
+  } else {
+    db.prepare(`
+      UPDATE settlement_confirmations SET debtor_confirmed_at = datetime('now')
+      WHERE trip_id = ? AND from_user_id = ? AND to_user_id = ? AND amount_cents = ?
+    `).run(tripId, fromId, toId, amountCents);
+  }
+
+  res.redirect(`/trip/${tripId}`);
 });
 
 /**

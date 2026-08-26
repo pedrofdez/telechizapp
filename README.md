@@ -9,6 +9,8 @@ A self-hosted expense tracker for friend groups on trips. Log expenses as you go
 - Shareable invite links — admins share a URL, people sign in with Google and join the trip (7-day expiry, revocable)
 - Add expenses — who paid, how much, split equally among chosen members
 - Automatic settlement calculation (minimum number of transfers to settle all debts)
+- Trip admins can close and reopen a trip; closed trips reject new expenses
+- Payment confirmation on closed trips — the payer can mark money sent, while receipt or trip-admin confirmation marks the transaction paid off
 - Admin panel to manage users and trips
 - Mobile-first dark UI
 - English, Spanish, and French — auto-detected from browser, switchable per user
